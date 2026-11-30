@@ -2,7 +2,7 @@
 
 Et Windows-program, der hjælper børn i **5.–6. klasse** med matematik. Det har regneregler, tabeller, trin-for-trin-hjælp, gemte opgaver med tags og et regnespil med daglige opgaver, XP, levels og rævetitler.
 
-Programmet er bygget i .NET 8. Brugerfladen er en web-UI, der vises i et almindeligt Windows-vindue via WebView2. Den samme kode kan senere lægges på en hjemmeside (se [Fra Windows-program til hjemmeside](#fra-windows-program-til-hjemmeside)).
+Programmet er bygget i .NET 10. Brugerfladen er en web-UI, der vises i et almindeligt Windows-vindue via WebView2. Den samme kode kan senere lægges på en hjemmeside (se [Fra Windows-program til hjemmeside](#fra-windows-program-til-hjemmeside)).
 
 ## Funktioner
 
@@ -33,7 +33,7 @@ Programmet er bygget i .NET 8. Brugerfladen er en web-UI, der vises i et alminde
 
 ## Kom i gang
 
-Forudsætninger: Windows 10/11 med WebView2, som er indbygget i Windows 11, og .NET 8 SDK for at bygge.
+Forudsætninger: Windows 10/11 med WebView2, som er indbygget i Windows 11, og .NET 10 SDK for at bygge.
 
 **Byg et færdigt program** til `publish\Regneraeven\Regneraeven.exe`. Det er selvstændigt, så .NET skal ikke installeres på den pc, det kører på:
 
@@ -72,11 +72,12 @@ src/Regneraeven.Core/      Ren .NET-kode uden web eller Windows:
   Help/                    Regnereglerne (tekst)
 src/Regneraeven.Web/       Hele appen som Razor class library: controllere, views, css/js, EF Core (SQLite)
 src/Regneraeven.Desktop/   Windows-programmet: WinForms + WebView2, server på 127.0.0.1, adgangsnøgle
-src/Regneraeven.Server/    Hjemmesiden: forælder-login (ASP.NET Identity), SQL Server, Azure Container Apps
+src/Regneraeven.Server/    Hjemmesiden: familier og login (ASP.NET Identity), SQLite + Litestream, Azure Container Apps
 tests/Regneraeven.Core.Tests/
+tests/Regneraeven.Server.Tests/   Hjemmesiden i hukommelsen: login, familier og hvem der må se hvad
 ```
 
-Databaseændringer laves som EF Core-migrations:
+Databaseændringer laves som EF Core-migrations. Windows-programmet og hjemmesiden bruger de samme (SQLite):
 
 ```powershell
 dotnet tool restore
@@ -85,7 +86,7 @@ dotnet ef migrations add <Navn> -p src/Regneraeven.Web -s src/Regneraeven.Deskto
 
 ## Hjemmeside på Azure
 
-`src/Regneraeven.Server` er den samme app som hjemmeside: forælder-konti (hver forælder ser kun sine egne børn), Azure SQL og valgfri invitationskode. Den køres som container på Azure Container Apps og koster ca. 0 kr./md. med de gratis kvoter. Se **[docs/azure.md](docs/azure.md)** for opsætning, priser og opdatering.
+`src/Regneraeven.Server` er den samme app som hjemmeside: familier uden e-mail (forældre med adgangskode, børn med billedkode), én SQLite-fil som Litestream løbende kopierer til Azure Blob Storage, og valgfri invitationskode. Den køres som container på Azure Container Apps og koster ca. 0 kr./md. med de gratis kvoter. Se **[docs/azure.md](docs/azure.md)** for opsætning, priser og opdatering.
 
 - `Dockerfile` bygger hjemmesiden, `infra/main.bicep` opretter alt i Azure.
 - GitHub Actions (`.github/workflows/ci.yml`) kører tests og lægger containeren på GitHub Container Registry ved push til `main`.

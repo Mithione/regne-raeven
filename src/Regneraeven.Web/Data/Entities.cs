@@ -39,8 +39,11 @@ public class Profile
     public int? ShownTitleLevel { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    /// <summary>The parent account that owns this profile on the website (null in the Windows program).</summary>
-    public string? OwnerId { get; set; }
+    /// <summary>The family this profile belongs to on the website (null in the Windows program).</summary>
+    public string? FamilyId { get; set; }
+
+    /// <summary>The child's own login on the website (null in the Windows program).</summary>
+    public string? MemberId { get; set; }
 }
 
 public enum ProblemStatus

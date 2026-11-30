@@ -19,3 +19,6 @@ appsettings.*.local.json
 ## Publish output
 publish/
 *.zip
+
+## SQLite design-time files (dotnet ef)
+design.db*

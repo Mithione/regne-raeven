@@ -2,27 +2,55 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Log ind";
+    var child = Model.IsChild;
 }
 <div class="hero mt">
     <img src="@Ui.Assets/img/fox.svg" alt="">
     <div>
         <h1>Velkommen til Regneræven</h1>
-        <p class="muted">Log ind med forælderens konto. Bagefter vælger I, hvilket barn der regner.</p>
+        <p class="muted">Børn logger ind med deres navn og billedkode. Voksne med navn og adgangskode.</p>
     </div>
 </div>
-<div class="card mt-lg" style="max-width:460px">
+<div class="card mt-lg" style="max-width:480px">
     @if (ViewData["Error"] is string error) { <div class="alert error">@error</div> }
     <form method="post" action="/konto/log-ind" class="stack">
         <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
-        <div>
-            <label class="field" for="Email">E-mail</label>
-            <input type="text" id="Email" name="Email" value="@Model.Email" autocomplete="username" required autofocus>
+        <div class="seg" role="radiogroup" aria-label="Hvem logger ind?">
+            <label><input type="radio" name="Mode" value="barn" checked="@child" data-mode><span>🦊 Barn</span></label>
+            <label><input type="radio" name="Mode" value="voksen" checked="@(!child)" data-mode><span>👪 Voksen</span></label>
         </div>
         <div>
+            <label class="field" for="FamilyCode">Familiekode</label>
+            <input type="text" id="FamilyCode" name="FamilyCode" value="@Model.FamilyCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="Fx K7M3-Q2PD">
+        </div>
+        <div>
+            <label class="field" for="Name">Navn</label>
+            <input type="text" id="Name" name="Name" value="@Model.Name" autocomplete="username" required autofocus maxlength="40">
+        </div>
+        <div data-for="barn" hidden="@(!child)">
+            <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Billedkode</span>
+            <partial name="_PicturePad" model="@("Pictures")" />
+        </div>
+        <div data-for="voksen" hidden="@child">
             <label class="field" for="Password">Adgangskode</label>
-            <input type="password" id="Password" name="Password" autocomplete="current-password" required>
+            <input type="password" id="Password" name="Password" autocomplete="current-password" required="@(!child)" disabled="@child">
         </div>
         <button class="btn big" type="submit">Log ind</button>
     </form>
-    <p class="small muted mt">Ingen konto? <a href="/konto/opret">Opret en forælder-konto</a></p>
+    <p class="small muted mt">Ny familie? <a href="/konto/opret">Opret jeres familie</a> · Har du fået en kode fra en anden voksen? <a href="/konto/deltag">Bliv en del af familien</a></p>
 </div>
+
+@section Scripts {
+<partial name="_PicturePadScript" />
+<script>
+// Switch between picture code (child) and password (adult).
+document.querySelectorAll('[data-mode]').forEach(r => r.addEventListener('change', () => {
+  const mode = document.querySelector('[data-mode]:checked').value;
+  document.querySelectorAll('[data-for]').forEach(s => {
+    const on = s.dataset.for === mode;
+    s.hidden = !on;
+    s.querySelectorAll('input[type=password]').forEach(i => { i.disabled = !on; i.required = on; });
+  });
+}));
+</script>
+}

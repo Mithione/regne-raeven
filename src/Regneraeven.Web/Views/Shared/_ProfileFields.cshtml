@@ -1,15 +1,23 @@
 @model Profile?
+@inject RegneraevenOptions Options
+@inject CurrentProfile Current
 @{
     // Avatars, frames, backgrounds and themes are chosen under "Mine unlocks" on the profile page.
     var isNew = Model is null;
     var color = Model?.Color ?? Regneraeven.Web.Controllers.ProfilesController.Colors[0];
     var grade = Model?.Grade ?? 5;
+    // On the website the name is the child's login name and is changed on the family page; only a parent sets the grade.
+    var showName = isNew || Options.FamilyPath is null;
+    var showGrade = Current.IsParent;
 }
 <div class="stack">
-    <div>
-        <label class="field" for="Name">Navn</label>
-        <input type="text" id="Name" name="Name" value="@Model?.Name" maxlength="40" required autocomplete="off" placeholder="Fx Ida">
-    </div>
+    @if (showName)
+    {
+        <div>
+            <label class="field" for="Name">Navn</label>
+            <input type="text" id="Name" name="Name" value="@Model?.Name" maxlength="40" required autocomplete="off" placeholder="Fx Ida">
+        </div>
+    }
     @if (isNew)
     {
         <div class="row" style="gap:14px">
@@ -29,6 +37,8 @@
             }
         </div>
     </div>
+    @if (showGrade)
+    {
     <div>
         <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Klasse</span>
         <div class="seg">
@@ -37,4 +47,5 @@
         </div>
         <div class="field-help">Bestemmer hvor svære dagens opgaver er.</div>
     </div>
+    }
 </div>

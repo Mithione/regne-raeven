@@ -1,4 +1,6 @@
 @model Profile
+@inject RegneraevenOptions Options
+@inject CurrentProfile Current
 @{
     ViewData["Title"] = "Din profil";
     var lvl = Leveling.FromXp(Model.Xp);
@@ -185,6 +187,8 @@
         }
     </div>
 
+    @if (Current.IsParent)
+    {
     <details class="mt">
         <summary style="cursor:pointer;font-weight:700">👪 For forældre: rigtige belønninger</summary>
         <p class="muted small">Skriv en belønning i den virkelige verden ved en milepæl – fx »Is på fredag« eller »Vælg aftensmad«. Den vises, når milepælen nås.</p>
@@ -201,6 +205,7 @@
             <button class="btn small mt" type="submit">Gem belønninger</button>
         </form>
     </details>
+    }
 </div>
 
 <div class="card" id="oplaesning" data-voice-settings>
@@ -263,14 +268,25 @@
             <div class="mt"><button class="btn" type="submit">Gem</button></div>
         </form>
     </div>
-    <div class="card">
-        <h3>Slet profil</h3>
-        <p class="muted small">Sletter @Model.Name med alle gemte opgaver, XP og unlocks. Det kan ikke fortrydes.</p>
-        <form method="post" action="/profiler/slet" class="row">
-            <input type="text" name="confirmName" placeholder="Skriv »@Model.Name« for at bekræfte" style="max-width:260px" autocomplete="off">
-            <button class="btn danger" type="submit">Slet profil</button>
-        </form>
-    </div>
+    @if (Options.FamilyPath is null)
+    {
+        <div class="card">
+            <h3>Slet profil</h3>
+            <p class="muted small">Sletter @Model.Name med alle gemte opgaver, XP og unlocks. Det kan ikke fortrydes.</p>
+            <form method="post" action="/profiler/slet" class="row">
+                <input type="text" name="confirmName" placeholder="Skriv »@Model.Name« for at bekræfte" style="max-width:260px" autocomplete="off">
+                <button class="btn danger" type="submit">Slet profil</button>
+            </form>
+        </div>
+    }
+    else if (Current.IsParent)
+    {
+        <div class="card">
+            <h3>Navn, billedkode og sletning</h3>
+            <p class="muted small">@Model.Name logger selv ind med navn og billedkode. Det styrer I under »Familie«.</p>
+            <a class="btn ghost" href="@Options.FamilyPath">👪 Gå til Familie</a>
+        </div>
+    }
 </div>
 
 @section Scripts {

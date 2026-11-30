@@ -1,0 +1,21 @@
+<script>
+// Picture code pads: remember the tapped pictures in the hidden field and show them in the slots.
+document.querySelectorAll('[data-picpad]').forEach(pad => {
+  const value = pad.querySelector('[data-picpad-value]');
+  const slots = [...pad.querySelectorAll('.picpad-slots span')];
+  const picked = [];
+  const show = () => {
+    slots.forEach((s, i) => { s.textContent = picked[i] ? picked[i].emoji : ''; s.classList.toggle('filled', !!picked[i]); });
+    value.value = picked.map(p => p.n).join(',');
+  };
+  pad.querySelectorAll('[data-pic]').forEach(b => b.addEventListener('click', () => {
+    if (picked.length >= slots.length) return;
+    picked.push({ n: b.dataset.pic, emoji: b.textContent });
+    show();
+  }));
+  pad.querySelector('[data-picpad-clear]').addEventListener('click', () => { picked.length = 0; show(); });
+  pad.closest('form')?.addEventListener('submit', e => {
+    if (pad.offsetParent !== null && picked.length !== slots.length) { e.preventDefault(); alert('Tryk på ' + slots.length + ' billeder.'); }
+  });
+});
+</script>

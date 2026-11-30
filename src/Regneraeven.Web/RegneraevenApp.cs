@@ -14,13 +14,19 @@ public sealed class RegneraevenOptions
     public required Action<DbContextOptionsBuilder> ConfigureDatabase { get; init; }
 
     /// <summary>
-    /// Website mode: every profile belongs to the logged-in parent account (the user id claim),
-    /// and a parent only sees their own children. Off in the Windows program.
+    /// Website mode: every profile belongs to the logged-in user's family (<see cref="RegneraevenClaims.Family"/>).
+    /// Parents see their family's children; a child only sees its own profile. Off in the Windows program.
     /// </summary>
     public bool ProfilesPerAccount { get; init; }
 
     /// <summary>When set, the menu shows a "Log ud" button that posts here.</summary>
     public string? LogoutPath { get; init; }
+
+    /// <summary>
+    /// Website mode: children (and their logins) are created, renamed and deleted on this page of the host,
+    /// not on the profile pages. The menu links to it for parents.
+    /// </summary>
+    public string? FamilyPath { get; init; }
 
     /// <summary>The Windows program: a SQLite file on this computer.</summary>
     public static RegneraevenOptions Sqlite(string databasePath)
@@ -28,6 +34,17 @@ public sealed class RegneraevenOptions
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
         return new RegneraevenOptions { ConfigureDatabase = o => o.UseSqlite($"Data Source={databasePath}") };
     }
+}
+
+/// <summary>Claims the website puts on the logged-in user (the Windows program has no login).</summary>
+public static class RegneraevenClaims
+{
+    /// <summary>The family id.</summary>
+    public const string Family = "rr:family";
+    /// <summary><see cref="Parent"/> or <see cref="Child"/>.</summary>
+    public const string Kind = "rr:kind";
+    public const string Parent = "parent";
+    public const string Child = "child";
 }
 
 /// <summary>
@@ -45,6 +62,7 @@ public static class RegneraevenApp
         services.AddScoped<CurrentProfile>();
         services.AddScoped<GameService>();
         services.AddScoped<RequireProfileFilter>();
+        services.AddScoped<ParentOnlyFilter>();
 
         services.AddAntiforgery(o =>
         {
@@ -55,6 +73,7 @@ public static class RegneraevenApp
             {
                 o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
                 o.Filters.AddService<RequireProfileFilter>();
+                o.Filters.AddService<ParentOnlyFilter>();
                 o.Filters.Add<UserFacingExceptionFilter>();
             })
             .AddApplicationPart(typeof(RegneraevenApp).Assembly);

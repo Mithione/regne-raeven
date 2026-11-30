@@ -1,0 +1,24 @@
+# Litestream: keeps the website's SQLite file safe in Azure Blob Storage (used by the Dockerfile).
+#  - On start: if /data/regneraeven.db is missing (new container), it is restored from Blob Storage first.
+#  - Then the website is started (exec) and every change is copied to Blob Storage within a few seconds.
+#  - When Container Apps stops the container, Litestream copies the last changes before it exits.
+# Login to Blob Storage: the container app's managed identity (AZURE_CLIENT_ID) – no keys.
+# Only ONE copy of the website may run at a time (maxReplicas: 1 in infra/main.bicep).
+
+exec: dotnet Regneraeven.Server.dll
+
+# A full copy once a day, kept for a week (restore to any point in that week with "litestream restore -timestamp").
+snapshot:
+  interval: 24h
+  retention: 168h
+
+dbs:
+  - path: /data/regneraeven.db
+    restore-if-db-not-exists: true
+    replica:
+      type: abs
+      account-name: ${LITESTREAM_AZURE_ACCOUNT_NAME}
+      bucket: litestream
+      path: regneraeven
+      # Fewer writes to Blob Storage (cheaper) at the price of losing at most a few seconds if the container crashes.
+      sync-interval: 5s

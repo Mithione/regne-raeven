@@ -1,0 +1,18 @@
+@model string
+@* A picture code: tap four pictures in order. Posts the picture numbers ("3,7,11,2") in the field named by the model. *@
+<div class="picpad" data-picpad>
+    <input type="hidden" name="@Model" data-picpad-value>
+    <div class="row" style="gap:10px;align-items:flex-start">
+        <div class="picpad-slots" aria-live="polite">
+            @for (var i = 0; i < PicturePassword.Length; i++) { <span></span> }
+        </div>
+        <button type="button" class="btn ghost small" data-picpad-clear title="Start forfra">↩ Forfra</button>
+    </div>
+    <div class="picpad-grid">
+        @for (var i = 0; i < PicturePassword.Pictures.Count; i++)
+        {
+            var p = PicturePassword.Pictures[i];
+            <button type="button" data-pic="@i" title="@p.Name" aria-label="@p.Name">@p.Emoji</button>
+        }
+    </div>
+</div>

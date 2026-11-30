@@ -1,13 +1,15 @@
-// Regneræven on Azure – as cheap as possible:
+// Regneræven on Azure – as cheap as possible (≈ 0 kr. when nobody uses it):
 //  - Azure Container Apps (Consumption, scales to zero, 0.25 vCPU / 0.5 GiB) – within the monthly free grant
-//  - Azure SQL Database free offer (serverless, auto-pauses, stops instead of billing when the free amount is used)
+//  - the data is one SQLite file inside the container; Litestream copies every change to Blob Storage (a few øre a month)
+//  - the app logs in to Blob Storage with a managed identity – no storage keys anywhere (shared keys are turned off)
 //  - no Log Analytics workspace (logs cost money); use "az containerapp logs show" when needed
+//  - optional budget alert by e-mail
 // Deploy: see docs/azure.md
 
 @description('Azure region. Choose one in the EU – the app stores children\'s data.')
 param location string = resourceGroup().location
 
-@description('Short name used in all resource names.')
+@description('Short name used in all resource names (lowercase letters and numbers).')
 @maxLength(12)
 param name string = 'regneraeven'
 
@@ -24,61 +26,69 @@ param registryUsername string
 @secure()
 param registryPassword string
 
-@description('SQL administrator login.')
-param sqlAdminLogin string = 'regneraevenadmin'
-
-@description('SQL administrator password (at least 12 characters, upper and lower case, numbers).')
-@secure()
-param sqlAdminPassword string
-
 @description('Code new families must enter to create an account. Empty = anyone can sign up.')
 @secure()
 param inviteCode string = ''
 
+@description('E-mail for the budget alert. Empty = no budget.')
+param budgetEmail string = ''
+
+@description('Monthly budget in the subscription\'s currency. You get an e-mail at 80 % used and when the forecast passes 100 %.')
+param budgetAmount int = 25
+
+@description('First month of the budget (must be the 1st of a month). Keep it unchanged on later deployments.')
+param budgetStartDate string = '2026-12-01'
+
 var suffix = uniqueString(resourceGroup().id)
-var sqlServerName = '${name}-sql-${suffix}'
-var databaseName = name
+var storageName = take(toLower('${name}${suffix}'), 24)
+var blobContainerName = 'litestream'
+// Built-in role "Storage Blob Data Contributor".
+var blobDataContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
 
-resource sqlServer 'Microsoft.Sql/servers@2023-08-01-preview' = {
-  name: sqlServerName
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: '${name}-id'
   location: location
+}
+
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: storageName
+  location: location
+  kind: 'StorageV2'
+  sku: { name: 'Standard_LRS' }
   properties: {
-    administratorLogin: sqlAdminLogin
-    administratorLoginPassword: sqlAdminPassword
-    minimalTlsVersion: '1.2'
-    publicNetworkAccess: 'Enabled'
+    accessTier: 'Hot'
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+    allowBlobPublicAccess: false
+    allowSharedKeyAccess: false // only Entra ID (the managed identity) can read and write
+    defaultToOAuthAuthentication: true
   }
 }
 
-// Lets Azure services (the container app) reach the database. No other IP addresses are allowed.
-resource allowAzure 'Microsoft.Sql/servers/firewallRules@2023-08-01-preview' = {
-  parent: sqlServer
-  name: 'AllowAzureServices'
+resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: storage
+  name: 'default'
   properties: {
-    startIpAddress: '0.0.0.0'
-    endIpAddress: '0.0.0.0'
+    // A deleted or overwritten backup file can be brought back for 7 days.
+    deleteRetentionPolicy: { enabled: true, days: 7 }
+    containerDeleteRetentionPolicy: { enabled: true, days: 7 }
   }
 }
 
-// Azure SQL free offer: 100,000 vCore seconds and 32 GB per month, free for the lifetime of the subscription.
-resource database 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
-  parent: sqlServer
-  name: databaseName
-  location: location
-  sku: {
-    name: 'GP_S_Gen5'
-    tier: 'GeneralPurpose'
-    family: 'Gen5'
-    capacity: 2
-  }
+resource blobContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: blobService
+  name: blobContainerName
+  properties: { publicAccess: 'None' }
+}
+
+// The app may read and write blobs in this storage account – nothing else.
+resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storage.id, identity.id, blobDataContributor)
+  scope: storage
   properties: {
-    useFreeLimit: true
-    freeLimitExhaustionBehavior: 'AutoPause' // never bills – pauses until next month instead
-    autoPauseDelay: 60
-    minCapacity: json('0.5')
-    maxSizeBytes: 34359738368
-    zoneRedundant: false
-    requestedBackupStorageRedundancy: 'Local'
+    roleDefinitionId: blobDataContributor
+    principalId: identity.properties.principalId
+    principalType: 'ServicePrincipal'
   }
 }
 
@@ -90,14 +100,18 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var connectionString = 'Server=tcp:${sqlServer.properties.fullyQualifiedDomainName},1433;Database=${databaseName};User ID=${sqlAdminLogin};Password=${sqlAdminPassword};Encrypt=True;TrustServerCertificate=False;Connection Timeout=60'
-
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: name
   location: location
+  identity: {
+    type: 'UserAssigned'
+    userAssignedIdentities: { '${identity.id}': {} }
+  }
   properties: {
     managedEnvironmentId: environment.id
     configuration: {
+      // Only one version runs at a time: two copies writing to the same backup would lose data.
+      activeRevisionsMode: 'Single'
       ingress: {
         external: true
         targetPort: 8080
@@ -113,7 +127,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       ]
       secrets: [
         { name: 'registry-password', value: registryPassword }
-        { name: 'db-connection', value: connectionString }
         { name: 'invite-code', value: inviteCode }
       ]
     }
@@ -127,8 +140,13 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             memory: '0.5Gi'
           }
           env: [
-            { name: 'ConnectionStrings__Regneraeven', secretRef: 'db-connection' }
             { name: 'Registration__InviteCode', secretRef: 'invite-code' }
+            { name: 'LITESTREAM_AZURE_ACCOUNT_NAME', value: storage.name }
+            // Which managed identity Litestream (Azure SDK) logs in with.
+            { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
+          ]
+          volumeMounts: [
+            { volumeName: 'data', mountPath: '/data' }
           ]
           probes: [
             {
@@ -140,9 +158,13 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           ]
         }
       ]
+      // Survives a container restart inside the same replica; a new replica restores from Blob Storage.
+      volumes: [
+        { name: 'data', storageType: 'EmptyDir' }
+      ]
       scale: {
         minReplicas: 0 // scale to zero when nobody uses it → no cost
-        maxReplicas: 1
+        maxReplicas: 1 // never more than one: SQLite + Litestream need a single writer
         rules: [
           {
             name: 'http'
@@ -152,8 +174,34 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       }
     }
   }
-  dependsOn: [ database, allowAzure ]
+  dependsOn: [ blobAccess, blobContainer ]
+}
+
+resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (!empty(budgetEmail)) {
+  name: '${name}-budget'
+  properties: {
+    category: 'Cost'
+    amount: budgetAmount
+    timeGrain: 'Monthly'
+    timePeriod: { startDate: budgetStartDate }
+    notifications: {
+      actual80: {
+        enabled: true
+        operator: 'GreaterThanOrEqualTo'
+        threshold: 80
+        thresholdType: 'Actual'
+        contactEmails: [ budgetEmail ]
+      }
+      forecast100: {
+        enabled: true
+        operator: 'GreaterThan'
+        threshold: 100
+        thresholdType: 'Forecasted'
+        contactEmails: [ budgetEmail ]
+      }
+    }
+  }
 }
 
 output url string = 'https://${app.properties.configuration.ingress.fqdn}'
-output sqlServer string = sqlServer.properties.fullyQualifiedDomainName
+output storageAccount string = storage.name

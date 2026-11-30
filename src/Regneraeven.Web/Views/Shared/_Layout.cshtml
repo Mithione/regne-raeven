@@ -4,6 +4,9 @@
     var title = ViewData["Title"] as string;
     var level = profile is null ? null : Leveling.FromXp(profile.Xp);
     string Active(string key) => nav == key ? "active" : "";
+    var options = Context.RequestServices.GetRequiredService<RegneraevenOptions>();
+    var current = Context.RequestServices.GetRequiredService<CurrentProfile>();
+    var loggedIn = User.Identity?.IsAuthenticated == true;
 }
 <!doctype html>
 <html lang="da">
@@ -12,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@(string.IsNullOrEmpty(title) ? "Regneræven" : title + " – Regneræven")</title>
     <link rel="icon" href="@Ui.Assets/img/fox.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=10">
+    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=11">
     <meta name="rr-token" content="@Xsrf()">
 </head>
 <body class="@Ui.ThemeClass(profile)" data-voice="@(profile?.Voice ?? "kvinde")" data-rate="@(profile?.SpeechRate ?? "rolig")">
@@ -47,11 +50,18 @@
                     <span class="xpbar sm" style="display:block;margin-top:5px;width:120px"><i style="width:@level.Percent%"></i></span>
                 </span>
             </a>
-            <form method="post" action="/profiler/skift" class="center"><button class="btn ghost small" type="submit">Skift person</button></form>
+            @if (!current.IsChild)
+            {
+                <form method="post" action="/profiler/skift" class="center"><button class="btn ghost small" type="submit">Skift person</button></form>
+            }
         }
-        @if (Context.RequestServices.GetRequiredService<RegneraevenOptions>().LogoutPath is { } logout && User.Identity?.IsAuthenticated == true)
+        @if (options.FamilyPath is { } familyPath && loggedIn && current.IsParent)
         {
-            <form method="post" action="@logout" class="center"><button class="btn ghost small" type="submit" title="@User.Identity.Name">Log ud</button></form>
+            <a class="btn ghost small center @Active("familie")" href="@familyPath">👪 Familie</a>
+        }
+        @if (options.LogoutPath is { } logout && loggedIn)
+        {
+            <form method="post" action="@logout" class="center"><button class="btn ghost small" type="submit">Log ud</button></form>
         }
     </aside>
     <main class="main">

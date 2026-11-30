@@ -29,7 +29,7 @@ public class HomeController(AppDb db, CurrentProfile current, GameService game) 
 }
 
 [Route("profiler")]
-public class ProfilesController(AppDb db, CurrentProfile current) : Controller
+public class ProfilesController(AppDb db, CurrentProfile current, RegneraevenOptions options) : Controller
 {
     public static readonly string[] Colors = ["#f26b1d", "#e03e5c", "#7a5af8", "#2563eb", "#0e9384", "#2e9e5b", "#ca8a04", "#475467"];
 
@@ -43,6 +43,8 @@ public class ProfilesController(AppDb db, CurrentProfile current) : Controller
     [HttpPost("ny"), AllowWithoutProfile]
     public async Task<IActionResult> Create(ProfileForm form)
     {
+        // On the website a child also gets a login, so children are created on the host's family page.
+        if (options.FamilyPath is not null) throw new UserFacingException("Børn oprettes under »Familie«.");
         var name = (form.Name ?? "").Trim();
         if (name.Length == 0) throw new UserFacingException("Skriv et navn.");
         if (name.Length > 40) name = name[..40];
@@ -53,7 +55,6 @@ public class ProfilesController(AppDb db, CurrentProfile current) : Controller
             Color = Colors.Contains(form.Color) ? form.Color! : Colors[0],
             Grade = form.Grade is 5 or 6 ? form.Grade : 5,
         };
-        p.OwnerId = current.OwnerId;
         db.Profiles.Add(p);
         await db.SaveChangesAsync();
         current.Select(p.Id);
@@ -76,11 +77,15 @@ public class ProfilesController(AppDb db, CurrentProfile current) : Controller
     public async Task<IActionResult> Edit(ProfileForm form)
     {
         var p = await current.RequireAsync();
-        var name = (form.Name ?? "").Trim();
-        if (name.Length == 0) throw new UserFacingException("Skriv et navn.");
-        p.Name = name.Length > 40 ? name[..40] : name;
+        // On the website the name is also the child's login name, so it is changed on the family page.
+        if (options.FamilyPath is null)
+        {
+            var name = (form.Name ?? "").Trim();
+            if (name.Length == 0) throw new UserFacingException("Skriv et navn.");
+            p.Name = name.Length > 40 ? name[..40] : name;
+        }
         if (Colors.Contains(form.Color)) p.Color = form.Color!;
-        if (form.Grade is 5 or 6) p.Grade = form.Grade;
+        if (form.Grade is 5 or 6 && current.IsParent) p.Grade = form.Grade;
         await db.SaveChangesAsync();
         TempData["Info"] = "Profilen er gemt.";
         return Redirect("/profiler/rediger");
@@ -154,7 +159,7 @@ public class ProfilesController(AppDb db, CurrentProfile current) : Controller
     }
 
     /// <summary>A parent writes real-life rewards for the milestones ("Is på fredag").</summary>
-    [HttpPost("dage/beloenninger")]
+    [HttpPost("dage/beloenninger"), ParentOnly]
     public async Task<IActionResult> SaveStreakRewards(IFormCollection form)
     {
         var p = await current.RequireAsync();
@@ -185,6 +190,7 @@ public class ProfilesController(AppDb db, CurrentProfile current) : Controller
     [HttpPost("slet")]
     public async Task<IActionResult> Delete(string? confirmName)
     {
+        if (options.FamilyPath is not null) throw new UserFacingException("Børn slettes under »Familie«.");
         var p = await current.RequireAsync();
         if (!string.Equals(confirmName?.Trim(), p.Name, StringComparison.CurrentCultureIgnoreCase))
             throw new UserFacingException("Skriv profilens navn for at bekræfte, at den skal slettes.");

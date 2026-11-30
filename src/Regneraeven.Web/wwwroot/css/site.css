@@ -645,3 +645,17 @@ body.theme-nat .side-profile .gold, body.theme-vulkan .side-profile .gold { colo
 .box-item button:hover { border-color: var(--fox); }
 .box-item .thumb { width: 100%; height: 64px; display: grid; place-items: center; font-size: 2rem; }
 .box-item .thumb svg { max-width: 100%; max-height: 60px; }
+
+/* Picture code (website login for children): tap four pictures in order. */
+.picpad { max-width: 360px; }
+.picpad-slots { display: flex; gap: 8px; margin-bottom: 10px; }
+.picpad-slots span { width: 56px; height: 56px; border: 2px dashed var(--line-2); border-radius: 14px; display: grid; place-items: center; font-size: 1.8rem; background: #fff; }
+.picpad-slots span.filled { border-style: solid; border-color: var(--fox); }
+.picpad-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.picpad-grid button { font-size: 2rem; padding: 8px 0; border: 2px solid var(--line-2); border-radius: 14px; background: #fff; cursor: pointer; }
+.picpad-grid button:hover { background: var(--fox-soft); border-color: var(--fox); }
+.picpad-grid button:active { transform: translateY(1px); }
+.family-code { font-family: var(--mono); font-size: 1.6rem; font-weight: 800; letter-spacing: .08em; }
+.member-list { list-style: none; padding: 0; margin: 0; }
+.member-list > li { border-top: 1px solid var(--line); padding: 14px 0; }
+.member-list > li:first-child { border-top: 0; }

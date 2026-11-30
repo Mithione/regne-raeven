@@ -1,4 +1,5 @@
 @model ProfilesModel
+@inject RegneraevenOptions Options
 @{
     ViewData["Title"] = "Hvem regner i dag?";
 }
@@ -27,10 +28,21 @@
     </div>
 }
 
-<div class="card mt-lg" style="max-width:640px">
-    <h2>@(Model.Profiles.Count == 0 ? "Lav din profil" : "Ny person")</h2>
-    <form method="post" action="/profiler/ny">
-        <partial name="_ProfileFields" model="null" />
-        <div class="mt"><button class="btn big" type="submit">Start 🦊</button></div>
-    </form>
-</div>
+@if (Options.FamilyPath is { } family)
+{
+    <div class="card mt-lg" style="max-width:640px">
+        <h2>@(Model.Profiles.Count == 0 ? "Opret jeres første barn" : "Flere børn?")</h2>
+        <p class="muted">Hvert barn får sit eget navn og en billedkode, så det kan logge ind selv.</p>
+        <a class="btn big" href="@family">👪 Gå til Familie</a>
+    </div>
+}
+else
+{
+    <div class="card mt-lg" style="max-width:640px">
+        <h2>@(Model.Profiles.Count == 0 ? "Lav din profil" : "Ny person")</h2>
+        <form method="post" action="/profiler/ny">
+            <partial name="_ProfileFields" model="null" />
+            <div class="mt"><button class="btn big" type="submit">Start 🦊</button></div>
+        </form>
+    </div>
+}

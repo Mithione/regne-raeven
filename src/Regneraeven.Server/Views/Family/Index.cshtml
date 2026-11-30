@@ -1,0 +1,172 @@
+@model FamilyModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Familie";
+    var code = Codes.Pretty(Model.Family.Code);
+    var colors = Regneraeven.Web.Controllers.ProfilesController.Colors;
+}
+<h1>👪 Familie</h1>
+
+@if (Model.NewFamilyCode is { } newCode)
+{
+    <div class="card soft">
+        <h2>Jeres familie er oprettet 🎉</h2>
+        <p>Jeres familiekode er <span class="family-code">@newCode</span></p>
+        <p class="small">Skriv den ned. Alle i familien skal bruge den, når de logger ind. Næste skridt: opret jeres børn herunder.</p>
+    </div>
+}
+
+<div class="card" id="kode">
+    <div class="row between">
+        <div>
+            <div class="small muted">Familiekode</div>
+            <div class="family-code">@code</div>
+        </div>
+        <p class="small muted" style="max-width:420px;margin:0">Børn logger ind med familiekoden, deres navn og deres billedkode. På en enhed, der har været brugt før, er familiekoden allerede udfyldt.</p>
+    </div>
+</div>
+
+<div class="card" id="boern">
+    <h2>🦊 Børn</h2>
+    @if (Model.Children.Count == 0)
+    {
+        <p class="muted">Ingen børn endnu.</p>
+    }
+    else
+    {
+        <ul class="member-list">
+            @foreach (var c in Model.Children)
+            {
+                var name = c.Member.DisplayName;
+                <li>
+                    <div class="row between">
+                        <div class="row">
+                            @if (c.Profile is { } p) { @Ui.Avatar(p) }
+                            <div>
+                                <b>@name</b>
+                                @if (c.Profile is { } pr) { <div class="small muted">Level @Leveling.FromXp(pr.Xp).Level · @pr.Grade. klasse</div> }
+                                <div class="small muted">@(c.Member.LastLoginAt is { } last ? $"Sidst logget ind {last.ToLocalTime():d. MMMM 'kl.' HH:mm}" : "Har ikke logget ind endnu")</div>
+                                @if (c.Member.LockoutEnd is { } until && until > DateTimeOffset.UtcNow)
+                                {
+                                    <span class="badge red">Låst efter for mange forkerte forsøg – giv en ny billedkode</span>
+                                }
+                            </div>
+                        </div>
+                        @if (c.Profile is { } pp)
+                        {
+                            <form method="post" action="/profiler/@pp.Id/vaelg"><button class="btn secondary small" type="submit">Se profil</button></form>
+                        }
+                    </div>
+                    <details class="mt">
+                        <summary style="cursor:pointer;font-weight:700">Ny billedkode, nyt navn eller slet</summary>
+                        <div class="grid two mt">
+                            <form method="post" action="/familie/barn/@c.Member.Id/kode" class="stack">
+                                <b>Ny billedkode</b>
+                                <partial name="_PicturePad" model="@("pictures")" />
+                                <button class="btn small" type="submit">Gem billedkode</button>
+                            </form>
+                            <div class="stack">
+                                <form method="post" action="/familie/barn/@c.Member.Id/navn" class="stack">
+                                    <label class="field" for="name-@c.Member.Id">Nyt navn</label>
+                                    <div class="row">
+                                        <input type="text" id="name-@c.Member.Id" name="name" value="@name" maxlength="40" required autocomplete="off" style="max-width:220px">
+                                        <button class="btn small secondary" type="submit">Gem navn</button>
+                                    </div>
+                                </form>
+                                <form method="post" action="/familie/barn/@c.Member.Id/slet" class="stack">
+                                    <span class="small muted">Sletter @name med login, opgaver, XP og værelse. Det kan ikke fortrydes.</span>
+                                    <div class="row">
+                                        <input type="text" name="confirmName" placeholder="Skriv »@name«" autocomplete="off" style="max-width:220px">
+                                        <button class="btn danger small" type="submit">Slet</button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </details>
+                </li>
+            }
+        </ul>
+    }
+    <details class="mt" open="@(Model.Children.Count == 0)">
+        <summary style="cursor:pointer;font-weight:700">➕ Opret et barn</summary>
+        <form method="post" action="/familie/barn" class="stack mt">
+            <div>
+                <label class="field" for="new-name">Navn</label>
+                <input type="text" id="new-name" name="name" maxlength="40" required autocomplete="off" placeholder="Fx Ida" style="max-width:280px">
+                <div class="field-help">Kun fornavn eller et kælenavn – barnet skriver det, når det logger ind.</div>
+            </div>
+            <div>
+                <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Klasse</span>
+                <div class="seg">
+                    <label><input type="radio" name="grade" value="5" checked><span>5. klasse</span></label>
+                    <label><input type="radio" name="grade" value="6"><span>6. klasse</span></label>
+                </div>
+            </div>
+            <div>
+                <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Farve</span>
+                <div class="color-pick">
+                    @foreach (var c in colors)
+                    {
+                        <label><input type="radio" name="color" value="@c" checked="@(c == colors[0])"><span style="background:@c"></span></label>
+                    }
+                </div>
+            </div>
+            <div>
+                <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Billedkode</span>
+                <div class="field-help" style="margin:0 0 8px">Vælg @PicturePassword.Length billeder sammen med barnet – rækkefølgen tæller.</div>
+                <partial name="_PicturePad" model="@("pictures")" />
+            </div>
+            <button class="btn" type="submit">Opret barn</button>
+        </form>
+    </details>
+</div>
+
+<div class="card" id="voksne">
+    <h2>👪 Voksne</h2>
+    <ul class="member-list">
+        @foreach (var p in Model.Parents)
+        {
+            <li><b>@p.DisplayName</b> @if (p.Id == Model.Me.Id) { <span class="badge orange">dig</span> }</li>
+        }
+    </ul>
+    @if (Model.NewJoinCode is { } join)
+    {
+        <div class="alert info mt">
+            Koden til den anden voksne er <span class="family-code">@join</span><br>
+            <span class="small">Den virker én gang i 24 timer på <b>/konto/deltag</b>. Den vises kun nu.</span>
+        </div>
+    }
+    <form method="post" action="/familie/voksen-kode" class="mt">
+        <button class="btn secondary small" type="submit">Lav en kode til en anden voksen</button>
+    </form>
+</div>
+
+<div class="grid two mt">
+    <div class="card" id="mig">
+        <h3>Skift din adgangskode</h3>
+        <form method="post" action="/familie/adgangskode" class="stack">
+            <input type="text" name="username" value="@Model.Me.DisplayName" autocomplete="username" hidden>
+            <div>
+                <label class="field" for="currentPassword">Nuværende adgangskode</label>
+                <input type="password" id="currentPassword" name="currentPassword" autocomplete="current-password" required>
+            </div>
+            <div>
+                <label class="field" for="newPassword">Ny adgangskode <span class="muted small">(mindst @MemberSetup.PasswordLength tegn)</span></label>
+                <input type="password" id="newPassword" name="newPassword" autocomplete="new-password" required minlength="@MemberSetup.PasswordLength">
+            </div>
+            <button class="btn small" type="submit">Skift adgangskode</button>
+        </form>
+    </div>
+    <div class="card" id="slet">
+        <h3>Slet familien</h3>
+        <p class="muted small">Sletter alle i familien – logins, børnenes profiler, opgaver, XP og værelser. Det kan ikke fortrydes.</p>
+        <form method="post" action="/familie/slet" class="row">
+            <input type="text" name="confirmCode" placeholder="Skriv familiekoden" autocomplete="off" style="max-width:220px">
+            <button class="btn danger" type="submit">Slet familien</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+<partial name="_PicturePadScript" />
+}

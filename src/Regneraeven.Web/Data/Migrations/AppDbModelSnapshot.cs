@@ -15,7 +15,7 @@ namespace Regneraeven.Web.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.34");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
             modelBuilder.Entity("Regneraeven.Web.Data.GameTask", b =>
                 {
@@ -120,6 +120,10 @@ namespace Regneraeven.Web.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FamilyId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Frame")
                         .HasMaxLength(24)
                         .HasColumnType("TEXT");
@@ -133,13 +137,13 @@ namespace Regneraeven.Web.Data.Migrations
                     b.Property<DateOnly?>("LastDailyDone")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("MemberId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(40)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("OwnerId")
-                        .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Room")
@@ -186,7 +190,9 @@ namespace Regneraeven.Web.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("OwnerId");
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("MemberId");
 
                     b.ToTable("Profiles");
                 });

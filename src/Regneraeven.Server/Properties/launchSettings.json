@@ -7,7 +7,7 @@
       "applicationUrl": "http://localhost:5188",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
-        "ConnectionStrings__Regneraeven": "Server=(localdb)\\MSSQLLocalDB;Database=Regneraeven;Trusted_Connection=True;TrustServerCertificate=True",
+        "ConnectionStrings__Regneraeven": "Data Source=App_Data/regneraeven-web.db",
         "Registration__InviteCode": "raev"
       }
     }
