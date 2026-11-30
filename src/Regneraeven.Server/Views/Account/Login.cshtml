@@ -1,56 +1,93 @@
-@model LoginForm
+@model LoginModel
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Log ind";
-    var child = Model.IsChild;
+    var form = Model.Form;
+    var child = form.IsChild;
 }
 <div class="hero mt">
     <img src="@Ui.Assets/img/fox.svg" alt="">
     <div>
         <h1>Velkommen til Regneræven</h1>
-        <p class="muted">Børn logger ind med deres navn og billedkode. Voksne med navn og adgangskode.</p>
+        <p class="muted">Børn logger ind med deres billedkode. Voksne med adgangskode og en kode fra deres authenticator-app.</p>
     </div>
 </div>
-<div class="card mt-lg" style="max-width:480px">
+<div class="card mt-lg" style="max-width:560px">
     @if (ViewData["Error"] is string error) { <div class="alert error">@error</div> }
-    <form method="post" action="/konto/log-ind" class="stack">
-        <input type="hidden" name="ReturnUrl" value="@Model.ReturnUrl">
-        <div class="seg" role="radiogroup" aria-label="Hvem logger ind?">
-            <label><input type="radio" name="Mode" value="barn" checked="@child" data-mode><span>🦊 Barn</span></label>
-            <label><input type="radio" name="Mode" value="voksen" checked="@(!child)" data-mode><span>👪 Voksen</span></label>
-        </div>
-        <div>
-            <label class="field" for="FamilyCode">Familiekode</label>
-            <input type="text" id="FamilyCode" name="FamilyCode" value="@Model.FamilyCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="Fx K7M3-Q2PD">
-        </div>
-        <div>
-            <label class="field" for="Name">Navn</label>
-            <input type="text" id="Name" name="Name" value="@Model.Name" autocomplete="username" required autofocus maxlength="40">
-        </div>
-        <div data-for="barn" hidden="@(!child)">
-            <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Billedkode</span>
-            <partial name="_PicturePad" model="@("Pictures")" />
-        </div>
-        <div data-for="voksen" hidden="@child">
-            <label class="field" for="Password">Adgangskode</label>
-            <input type="password" id="Password" name="Password" autocomplete="current-password" required="@(!child)" disabled="@child">
-        </div>
-        <button class="btn big" type="submit">Log ind</button>
-    </form>
-    <p class="small muted mt">Ny familie? <a href="/konto/opret">Opret jeres familie</a> · Har du fået en kode fra en anden voksen? <a href="/konto/deltag">Bliv en del af familien</a></p>
+    <div class="seg" role="tablist" aria-label="Hvem logger ind?">
+        <label><input type="radio" name="tab" value="barn" checked="@child" data-mode><span>🦊 Barn</span></label>
+        <label><input type="radio" name="tab" value="voksen" checked="@(!child)" data-mode><span>👪 Voksen</span></label>
+    </div>
+
+    <div data-for="barn" hidden="@(!child)" class="mt">
+        @if (Model.Device is null)
+        {
+            <p>Denne enhed er ikke godkendt til børn endnu.</p>
+            <p class="muted small">En voksen logger ind her og trykker <b>Godkend denne enhed</b> under »👪 Familie«. Bagefter kan børnene logge ind med deres billedkode.</p>
+        }
+        else if (Model.Children.Count == 0)
+        {
+            <p class="muted">Familien har ingen børn endnu. En voksen opretter dem under »👪 Familie«.</p>
+        }
+        else
+        {
+            <form method="post" action="/konto/log-ind" class="stack">
+                <input type="hidden" name="Mode" value="barn">
+                <input type="hidden" name="ReturnUrl" value="@form.ReturnUrl">
+                <div>
+                    <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Hvem er du?</span>
+                    <div class="who-pick">
+                        @foreach (var c in Model.Children)
+                        {
+                            <label>
+                                <input type="radio" name="MemberId" value="@c.Member.Id" checked="@(c.Member.Id == form.MemberId || Model.Children.Count == 1)" required>
+                                <span>
+                                    @if (c.Profile is { } p) { @Ui.Avatar(p, "lg") }
+                                    <b>@c.Member.DisplayName</b>
+                                </span>
+                            </label>
+                        }
+                    </div>
+                </div>
+                <div>
+                    <span class="field" style="display:block;font-weight:700;margin-bottom:6px">Din billedkode</span>
+                    <partial name="_PicturePad" model="@("Pictures")" />
+                </div>
+                <button class="btn big" type="submit">Log ind 🦊</button>
+            </form>
+            <p class="small muted mt">Godkendt enhed: @Model.Device.Name</p>
+        }
+    </div>
+
+    <div data-for="voksen" hidden="@child" class="mt">
+        <form method="post" action="/konto/log-ind" class="stack">
+            <input type="hidden" name="Mode" value="voksen">
+            <input type="hidden" name="ReturnUrl" value="@form.ReturnUrl">
+            <div>
+                <label class="field" for="FamilyCode">Familiekode</label>
+                <input type="text" id="FamilyCode" name="FamilyCode" value="@form.FamilyCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="Fx K7M3-Q2PD">
+            </div>
+            <div>
+                <label class="field" for="Name">Navn</label>
+                <input type="text" id="Name" name="Name" value="@form.Name" autocomplete="username" required maxlength="40">
+            </div>
+            <div>
+                <label class="field" for="Password">Adgangskode</label>
+                <input type="password" id="Password" name="Password" autocomplete="current-password" required>
+            </div>
+            <button class="btn big" type="submit">Videre</button>
+        </form>
+        <p class="small muted mt">Ny familie? <a href="/konto/opret">Opret jeres familie</a> · Har du fået en kode fra en anden voksen? <a href="/konto/deltag">Bliv en del af familien</a></p>
+    </div>
 </div>
 
 @section Scripts {
 <partial name="_PicturePadScript" />
 <script>
-// Switch between picture code (child) and password (adult).
+// Switch between the child and the adult form.
 document.querySelectorAll('[data-mode]').forEach(r => r.addEventListener('change', () => {
   const mode = document.querySelector('[data-mode]:checked').value;
-  document.querySelectorAll('[data-for]').forEach(s => {
-    const on = s.dataset.for === mode;
-    s.hidden = !on;
-    s.querySelectorAll('input[type=password]').forEach(i => { i.disabled = !on; i.required = on; });
-  });
+  document.querySelectorAll('[data-for]').forEach(s => s.hidden = s.dataset.for !== mode);
 }));
 </script>
 }

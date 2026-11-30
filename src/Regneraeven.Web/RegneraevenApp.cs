@@ -28,6 +28,9 @@ public sealed class RegneraevenOptions
     /// </summary>
     public string? FamilyPath { get; init; }
 
+    /// <summary>Website mode: a logged-in child's menu shows a "For voksne" button that posts here (the adult then logs in).</summary>
+    public string? ParentModePath { get; init; }
+
     /// <summary>The Windows program: a SQLite file on this computer.</summary>
     public static RegneraevenOptions Sqlite(string databasePath)
     {

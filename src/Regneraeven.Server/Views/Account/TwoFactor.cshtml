@@ -1,0 +1,25 @@
+@model TwoFactorModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Kode fra appen";
+}
+<div class="hero mt">
+    <img src="@Ui.Assets/img/fox.svg" alt="">
+    <div>
+        <h1>Kode fra din authenticator-app</h1>
+        <p class="muted">Åbn appen på din telefon, og skriv den 6-cifrede kode for Regneræven.</p>
+    </div>
+</div>
+<div class="card mt-lg" style="max-width:460px">
+    @if (Model.Error is { } error) { <div class="alert error">@error</div> }
+    <form method="post" action="/konto/kode" class="stack">
+        <input type="hidden" name="returnUrl" value="@Model.ReturnUrl">
+        <div>
+            <label class="field" for="code">Kode</label>
+            <input type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required autofocus maxlength="14" placeholder="123456" style="max-width:200px;font-size:1.3rem;letter-spacing:.1em">
+            <div class="field-help">Har du mistet telefonen? Skriv en af dine gendannelseskoder (fx ABCDE-FGHIJ) i stedet.</div>
+        </div>
+        <button class="btn big" type="submit">Log ind</button>
+    </form>
+    <p class="small muted mt"><a href="/konto/log-ind?mode=voksen">Tilbage</a></p>
+</div>

@@ -1,0 +1,40 @@
+@model SecuritySetupModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Authenticator-app";
+}
+<div class="hero mt">
+    <img src="@Ui.Assets/img/fox.svg" alt="">
+    <div>
+        <h1>@(Model.AlreadyEnabled ? "Ny authenticator-app" : "Sidste trin: en authenticator-app")</h1>
+        <p class="muted">Voksne logger ind med adgangskode <i>og</i> en kode fra en app på telefonen. Så kan et barn (eller en fremmed), der kender adgangskoden, ikke komme ind i forældre-delen.</p>
+    </div>
+</div>
+@if (TempData.Peek("NewFamilyCode") is string familyCode)
+{
+    <div class="card soft">
+        Jeres familiekode er <span class="family-code">@familyCode</span> – skriv den ned. Den skal bruges, når en voksen logger ind.
+    </div>
+}
+<div class="card mt" style="max-width:640px">
+    @if (Model.Error is { } error) { <div class="alert error">@error</div> }
+    <ol class="stack" style="padding-left:20px">
+        <li>Installér en authenticator-app, hvis du ikke har en, fx <b>Microsoft Authenticator</b>, <b>Google Authenticator</b> eller den indbyggede i din adgangskode-manager.</li>
+        <li>
+            Scan koden med appen:
+            <div class="mt"><img src="@Model.QrDataUri" alt="QR-kode til authenticator-appen" width="220" height="220" style="image-rendering:pixelated;border:1px solid var(--line);border-radius:12px"></div>
+            <div class="small muted mt">Kan du ikke scanne? Skriv nøglen i appen: <code class="family-code" style="font-size:1rem">@Model.Key</code></div>
+        </li>
+        <li>
+            Skriv den 6-cifrede kode, appen viser:
+            <form method="post" action="/konto/sikkerhed" class="row mt">
+                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="7" placeholder="123456" style="max-width:160px;font-size:1.3rem;letter-spacing:.1em" aria-label="Kode fra appen">
+                <button class="btn" type="submit">Bekræft</button>
+            </form>
+        </li>
+    </ol>
+    @if (Model.AlreadyEnabled)
+    {
+        <p class="small muted">Den gamle app virker, indtil du har bekræftet en kode fra den nye.</p>
+    }
+</div>

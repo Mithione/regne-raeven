@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@(string.IsNullOrEmpty(title) ? "Regneræven" : title + " – Regneræven")</title>
     <link rel="icon" href="@Ui.Assets/img/fox.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=11">
+    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=12">
     <meta name="rr-token" content="@Xsrf()">
 </head>
 <body class="@Ui.ThemeClass(profile)" data-voice="@(profile?.Voice ?? "kvinde")" data-rate="@(profile?.SpeechRate ?? "rolig")">
@@ -58,6 +58,10 @@
         @if (options.FamilyPath is { } familyPath && loggedIn && current.IsParent)
         {
             <a class="btn ghost small center @Active("familie")" href="@familyPath">👪 Familie</a>
+        }
+        @if (options.ParentModePath is { } parentMode && loggedIn && current.IsChild)
+        {
+            <form method="post" action="@parentMode" class="center"><button class="btn ghost small" type="submit" title="En voksen logger ind">👪 For voksne</button></form>
         }
         @if (options.LogoutPath is { } logout && loggedIn)
         {

@@ -1,0 +1,14 @@
+@model string[]
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Gendannelseskoder";
+}
+<h1>🔑 Dine gendannelseskoder</h1>
+<div class="card" style="max-width:640px">
+    <p>Hvis du mister telefonen med authenticator-appen, kan du logge ind med en af disse koder i stedet. Hver kode virker én gang.</p>
+    <p><b>Gem dem et sikkert sted nu</b> – fx i din adgangskode-manager eller på papir i skuffen. De vises kun denne ene gang, og der er ingen »glemt adgangskode« via e-mail.</p>
+    <div class="grid two mt" style="max-width:360px">
+        @foreach (var code in Model) { <code class="family-code" style="font-size:1.1rem">@code</code> }
+    </div>
+    <a class="btn mt-lg" href="/familie">Jeg har gemt dem – videre</a>
+</div>

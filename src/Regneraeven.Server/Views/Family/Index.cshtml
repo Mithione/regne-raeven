@@ -121,6 +121,37 @@
     </details>
 </div>
 
+<div class="card" id="enheder">
+    <h2>📱 Godkendte enheder</h2>
+    <p class="muted small">Børn kan kun logge ind på enheder, som en voksen har godkendt – så kan ingen udefra gætte sig til en billedkode. Godkend fx familiens iPad eller børnenes computer ved at logge ind på den og trykke herunder.</p>
+    @if (Model.ThisDevice is { } here)
+    {
+        <div class="alert info">✅ Denne enhed er godkendt som <b>@here.Name</b>.</div>
+    }
+    else
+    {
+        <form method="post" action="/familie/enhed" class="row">
+            <input type="text" name="name" maxlength="40" placeholder="Navn, fx Idas iPad" autocomplete="off" style="max-width:240px" required>
+            <button class="btn" type="submit">Godkend denne enhed</button>
+        </form>
+    }
+    @if (Model.Devices.Count > 0)
+    {
+        <ul class="member-list mt">
+            @foreach (var d in Model.Devices)
+            {
+                <li class="row between">
+                    <div>
+                        <b>@d.Name</b> @if (d.Id == Model.ThisDevice?.Id) { <span class="badge orange">denne</span> }
+                        <div class="small muted">Godkendt @d.CreatedAt.ToLocalTime().ToString("d. MMMM yyyy") · @(d.LastUsedAt is { } used ? $"sidst brugt {used.ToLocalTime():d. MMMM 'kl.' HH:mm}" : "ikke brugt endnu")</div>
+                    </div>
+                    <form method="post" action="/familie/enhed/@d.Id/fjern"><button class="btn danger small" type="submit">Fjern</button></form>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
 <div class="card" id="voksne">
     <h2>👪 Voksne</h2>
     <ul class="member-list">
@@ -143,7 +174,13 @@
 
 <div class="grid two mt">
     <div class="card" id="mig">
-        <h3>Skift din adgangskode</h3>
+        <h3>🔐 Din authenticator-app</h3>
+        <p class="small muted">Du har <b>@Model.RecoveryCodesLeft</b> ubrugte gendannelseskoder. @(Model.RecoveryCodesLeft < 3 ? "Lav nye snart." : "")</p>
+        <div class="row">
+            <form method="post" action="/familie/gendannelseskoder"><button class="btn secondary small" type="submit">Lav nye gendannelseskoder</button></form>
+            <form method="post" action="/familie/ny-authenticator"><button class="btn ghost small" type="submit">Ny telefon / app</button></form>
+        </div>
+        <h3 class="mt-lg">Skift din adgangskode</h3>
         <form method="post" action="/familie/adgangskode" class="stack">
             <input type="text" name="username" value="@Model.Me.DisplayName" autocomplete="username" hidden>
             <div>

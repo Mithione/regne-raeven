@@ -659,3 +659,8 @@ body.theme-nat .side-profile .gold, body.theme-vulkan .side-profile .gold { colo
 .member-list { list-style: none; padding: 0; margin: 0; }
 .member-list > li { border-top: 1px solid var(--line); padding: 14px 0; }
 .member-list > li:first-child { border-top: 0; }
+.who-pick { display: flex; flex-wrap: wrap; gap: 10px; }
+.who-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.who-pick span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 16px; border: 2px solid var(--line-2); border-radius: 16px; background: #fff; cursor: pointer; min-width: 110px; }
+.who-pick input:checked + span { border-color: var(--fox); background: var(--fox-soft); }
+.who-pick input:focus-visible + span { outline: 3px solid var(--fox); outline-offset: 2px; }

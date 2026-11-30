@@ -51,6 +51,23 @@ public class JoinCode
     public DateTime? UsedAt { get; set; }
 }
 
+/// <summary>
+/// A device (tablet, PC, browser) a parent has approved for the family's children. Children can only log in on
+/// approved devices – that is their second factor. The device keeps a random token in a cookie; only its hash is stored.
+/// </summary>
+public class TrustedDevice
+{
+    public int Id { get; set; }
+    public string FamilyId { get; set; } = "";
+    /// <summary>SHA-256 of the cookie token.</summary>
+    public string TokenHash { get; set; } = "";
+    /// <summary>What the parent called it ("Idas iPad").</summary>
+    public string Name { get; set; } = "";
+    public string CreatedBy { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastUsedAt { get; set; }
+}
+
 /// <summary>Families, logins and the cookie keys. Lives in the same SQLite file as the app data, in its own tables.</summary>
 public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member>(options), IDataProtectionKeyContext
 {
@@ -59,6 +76,7 @@ public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member
 
     public DbSet<Family> Families => Set<Family>();
     public DbSet<JoinCode> JoinCodes => Set<JoinCode>();
+    public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -87,6 +105,16 @@ public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member
             e.Property(j => j.CreatedBy).HasMaxLength(64);
             e.HasIndex(j => j.CodeHash).IsUnique();
             e.HasOne<Family>().WithMany().HasForeignKey(j => j.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<TrustedDevice>(e =>
+        {
+            e.Property(d => d.FamilyId).HasMaxLength(64);
+            e.Property(d => d.TokenHash).HasMaxLength(64);
+            e.Property(d => d.Name).HasMaxLength(40);
+            e.Property(d => d.CreatedBy).HasMaxLength(64);
+            e.HasIndex(d => d.TokenHash).IsUnique();
+            e.HasOne<Family>().WithMany().HasForeignKey(d => d.FamilyId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

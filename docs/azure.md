@@ -2,7 +2,7 @@
 
 Hjemmeside-udgaven (`src/Regneraeven.Server`) er den samme app som Windows-programmet, plus:
 
-- **Familier uden e-mail.** En familie har en *familiekode* (fx `K7M3-Q2PD`). Forældre logger ind med familiekode, navn og adgangskode. Børn logger ind med familiekode, navn og en **billedkode** (fire billeder i rækkefølge).
+- **Familier uden e-mail.** En familie har en *familiekode* (fx `K7M3-Q2PD`). Forældre logger ind med familiekode, navn, adgangskode **og en kode fra en authenticator-app**. Børn trykker på deres navn og deres **billedkode** (fire billeder i rækkefølge) – men kun på enheder, en forælder har **godkendt**.
 - **Én SQLite-fil** i containeren, som [Litestream](https://litestream.io) løbende kopierer til **Azure Blob Storage**.
 - **Invitationskode** (valgfri), så kun inviterede familier kan oprette sig.
 
@@ -23,18 +23,21 @@ Når ingen bruger siden, kører der intet. Den første side efter en pause tager
 
 ## Sådan logger man ind
 
-| Hvem | Hvordan | Session |
-|---|---|---|
-| **Første voksne** | *Opret familie* (`/konto/opret`): navn, adgangskode (mindst 10 tegn) og invitationskode. Får familiekoden at se. | 2 timer uden brug, og væk når browseren lukkes |
-| **Anden voksne** | Den første laver en engangskode under **👪 Familie** (gyldig 24 timer). Den anden bruger den på `/konto/deltag`. | Som ovenfor |
-| **Barn** | Familiekode + navn + billedkode. Forælderen opretter barnet og vælger billedkoden under **👪 Familie**. Familiekoden huskes på enheden. | 30 dage på enheden |
+Alle logger ind med to ting: noget de *ved* og noget de *har*.
 
-- Navne skal kun være unikke i familien (to familier kan begge have en »Emma«).
-- Efter 6 forkerte forsøg er login låst i 15 minutter. En forælder kan låse op med det samme ved at give en ny billedkode.
-- Højst 20 login-forsøg pr. 5 minutter fra samme IP-adresse.
-- Et barn ser kun sin egen profil. Kun voksne kan oprette/slette børn, ændre klasse og skrive rigtige belønninger.
-- **Glemt adgangskode:** Der er ingen e-mail. Et barn får en ny billedkode af en forælder. En voksen kan i dag kun komme ind igen via en anden voksen i familien (gendannelseskoder og admin-nulstilling kommer senere).
-- Billedkoden er kort. Næste skridt er, at børn kun kan logge ind på enheder, en forælder har godkendt (se *Senere forbedringer*). Indtil da: del kun siden med familier, I kender.
+| Hvem | Ved | Har | Session |
+|---|---|---|---|
+| **Voksen** | Familiekode, navn og adgangskode (mindst 10 tegn) | Telefon med authenticator-app (6-cifret kode). Mistet telefon: en af 10 gendannelseskoder | 2 timer uden brug, og væk når browseren lukkes |
+| **Barn** | Billedkode (4 af 16 billeder) | En enhed, som en voksen har godkendt | 30 dage på enheden |
+
+- **Ny familie:** *Opret familie* (`/konto/opret`) med invitationskoden → sæt authenticator-appen op (QR-kode) → gem gendannelseskoderne → opret børnene under **👪 Familie**.
+- **Anden voksen:** Den første laver en engangskode under **👪 Familie** (gyldig 24 timer). Den anden bruger den på `/konto/deltag` og sætter sin egen app op.
+- **Godkend en enhed:** Log ind som voksen på enheden (fx børnenes iPad) → **👪 Familie** → *Godkend denne enhed*. Login-siden viser derefter familiens børn, og de logger ind ved at trykke på deres navn og billedkode. Enheder kan fjernes igen, og så bliver børn på den logget ud inden for få minutter.
+- **Forældre-tilstand:** På barnets skærm trykker en voksen **👪 For voksne**. Barnet logges ud, og den voksne logger ind med adgangskode og app-kode.
+- Et barns login virker kun sammen med enhedens cookie. Et stjålet login-cookie kan ikke bruges på en anden enhed.
+- Efter 6 forkerte forsøg er login låst i 15 minutter. En forælder kan låse et barn op med det samme ved at give en ny billedkode. Højst 20 login-forsøg pr. 5 minutter fra samme IP-adresse.
+- Et barn ser kun sin egen profil. Kun voksne kan oprette/slette børn, ændre klasse, godkende enheder og skrive rigtige belønninger.
+- **Glemt noget:** Et barn får en ny billedkode af en forælder. En voksen, der har mistet telefonen, logger ind med en gendannelseskode og vælger *Ny telefon / app*. En voksen, der har glemt adgangskoden eller mistet både telefon og koder, kan i dag kun hjælpes af en anden voksen i familien (admin-nulstilling kommer senere).
 
 ## Første gang
 
@@ -52,7 +55,7 @@ az deployment group create --resource-group rg-regneraeven --template-file infra
                registryPassword=<GITHUB-TOKEN> inviteCode=<KODE> budgetEmail=<DIN-EMAIL> budgetAmount=25
 ```
 
-Kommandoen skriver adressen (`url`) til sidst. Åbn den, opret familien med invitationskoden, og opret børnene under **👪 Familie**. Tabellerne oprettes automatisk ved første start.
+Kommandoen skriver adressen (`url`) til sidst. Åbn den, opret familien med invitationskoden, sæt authenticator-appen op, opret børnene under **👪 Familie**, og godkend den enhed, børnene skal bruge. Tabellerne oprettes automatisk ved første start.
 
 > Rettigheden til Blob Storage kan være op til 10 minutter om at slå igennem. Indtil da genstarter containeren et par gange – det er forventet.
 
@@ -107,6 +110,6 @@ dotnet ef migrations add <Navn> -p src/Regneraeven.Server -s src/Regneraeven.Ser
 
 ## Senere forbedringer
 
-- **Ekstra faktor:** børn kan kun logge ind på enheder, en forælder har godkendt. Forældre bruger en kode fra en authenticator-app eller en passkey, får gendannelseskoder og skal bekræfte igen for at åbne forældre-delen.
+- **Passkeys** for voksne som alternativ til authenticator-appen (understøttet i .NET 10).
 - **Admin med Microsoft Entra ID:** et `/admin`-område (kun for administratorer) til invitationskoder, nulstilling og sletning.
 - Automatisk udrulning fra GitHub Actions til Azure (OIDC), så `az containerapp update` ikke skal køres i hånden.

@@ -9,13 +9,21 @@ namespace Regneraeven.Server.Auth;
 
 public sealed record FamilyChild(Member Member, Profile? Profile);
 
-public sealed record FamilyModel(Family Family, Member Me, List<Member> Parents, List<FamilyChild> Children, string? NewJoinCode, string? NewFamilyCode);
+public sealed record FamilyModel(
+    Family Family, Member Me, List<Member> Parents, List<FamilyChild> Children, string? NewJoinCode, string? NewFamilyCode,
+    List<TrustedDevice> Devices, TrustedDevice? ThisDevice, int RecoveryCodesLeft);
 
-/// <summary>For parents: the family code, children (name, picture code, delete), another adult, own password, delete the family.</summary>
+/// <summary>
+/// For parents (logged in with both factors): the family code, children (name, picture code, delete), approved devices,
+/// another adult, own password and authenticator, delete the family.
+/// </summary>
 [Route("familie"), Authorize(Policy = FamilyController.ParentPolicy), AllowWithoutProfile]
-public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users, SignInManager<Member> signIn, FamilyService families, CurrentProfile current) : Controller
+public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users, SignInManager<Member> signIn, FamilyService families, DeviceService devices, CurrentProfile current) : Controller
 {
+    /// <summary>An adult logged in with password + authenticator code.</summary>
     public const string ParentPolicy = "Forælder";
+    /// <summary>An adult logged in with at least the password (only for setting up the authenticator).</summary>
+    public const string AdultPolicy = "Voksen";
 
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -29,7 +37,9 @@ public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users,
             .OrderBy(c => c.Member.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToList();
         ViewData["Nav"] = "familie";
         return View(new FamilyModel(family, me, members.Where(m => m.Kind == MemberKind.Parent).ToList(), children,
-            TempData["NewJoinCode"] as string, TempData["NewFamilyCode"] as string));
+            TempData["NewJoinCode"] as string, TempData["NewFamilyCode"] as string,
+            await devices.ListAsync(me.FamilyId), await devices.CurrentAsync() is { } d && d.FamilyId == me.FamilyId ? d : null,
+            await users.CountRecoveryCodesAsync(me)));
     }
 
     [HttpPost("barn")]
@@ -65,6 +75,40 @@ public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users,
         TempData["Info"] = $"{child.DisplayName} er slettet.";
     }, "#boern");
 
+    /// <summary>Approves the device the parent is using right now, so the children can log in on it.</summary>
+    [HttpPost("enhed")]
+    public Task<IActionResult> ApproveDevice(string? name) => Do(async me =>
+    {
+        var device = await devices.ApproveCurrentAsync(me, name);
+        TempData["Info"] = $"»{device.Name}« er godkendt. Børnene kan nu logge ind her med deres billedkode.";
+    }, "#enheder");
+
+    [HttpPost("enhed/{id:int}/fjern")]
+    public Task<IActionResult> RevokeDevice(int id) => Do(async me =>
+    {
+        await devices.RevokeAsync(me, id);
+        TempData["Info"] = "Enheden er fjernet. Børn, der er logget ind på den, bliver logget ud inden for få minutter.";
+    }, "#enheder");
+
+    [HttpPost("gendannelseskoder")]
+    public async Task<IActionResult> NewRecoveryCodes()
+    {
+        var me = await MeAsync();
+        TempData["RecoveryCodes"] = string.Join(' ', await users.GenerateNewTwoFactorRecoveryCodesAsync(me, 10) ?? []);
+        return Redirect("/konto/gendannelseskoder");
+    }
+
+    /// <summary>New phone: a new key for the authenticator app. The old app stops working once the new one is confirmed.</summary>
+    [HttpPost("ny-authenticator")]
+    public async Task<IActionResult> NewAuthenticator()
+    {
+        var me = await MeAsync();
+        await users.ResetAuthenticatorKeyAsync(me);
+        await signIn.SignInWithClaimsAsync(me, isPersistent: false, [new System.Security.Claims.Claim(SecurityClaims.AuthMethod, SecurityClaims.Mfa)]);
+        TempData[AccountController.NewAuthenticatorFlag] = "1";
+        return Redirect(RequireParentMfaFilter.SetupPath);
+    }
+
     [HttpPost("voksen-kode")]
     public Task<IActionResult> CreateJoinCode() => Do(async me =>
     {
@@ -75,7 +119,7 @@ public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users,
     public Task<IActionResult> ChangePassword(string? currentPassword, string? newPassword) => Do(async me =>
     {
         await families.ChangePasswordAsync(me, currentPassword, newPassword);
-        await signIn.RefreshSignInAsync(me);
+        await signIn.SignInWithClaimsAsync(me, isPersistent: false, [new System.Security.Claims.Claim(SecurityClaims.AuthMethod, SecurityClaims.Mfa)]);
         TempData["Info"] = "Din adgangskode er skiftet.";
     }, "#mig");
 
