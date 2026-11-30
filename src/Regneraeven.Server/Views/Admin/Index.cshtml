@@ -1,0 +1,73 @@
+@model AdminOverview
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Overblik";
+}
+<div class="grid four mt">
+    <div class="card center"><div class="small muted">Familier</div><div class="family-code">@Model.Families.Count</div></div>
+    <div class="card center"><div class="small muted">Voksne</div><div class="family-code">@Model.Parents</div></div>
+    <div class="card center"><div class="small muted">Børn</div><div class="family-code">@Model.Children</div></div>
+    <div class="card center"><div class="small muted">Åbne invitationer</div><div class="family-code">@Model.OpenInvites.Count</div></div>
+</div>
+
+<div class="card mt" id="invitationer">
+    <h2>✉️ Invitationer</h2>
+    <p class="muted small">En invitationskode lader én ny familie oprette sig på <b>/konto/opret</b>. Den virker én gang i @AdminService.InviteLifetime.TotalDays.ToString("0") dage.</p>
+    <form method="post" action="/admin/invitation" class="row">
+        <input type="text" name="note" maxlength="100" placeholder="Hvem er den til? (fx Familien Hansen)" autocomplete="off" style="max-width:320px">
+        <button class="btn" type="submit">Lav invitationskode</button>
+    </form>
+    @if (Model.OpenInvites.Count > 0)
+    {
+        <ul class="member-list mt">
+            @foreach (var i in Model.OpenInvites)
+            {
+                <li class="row between">
+                    <div><b>@(i.Note ?? "(uden note)")</b> <span class="small muted">· udløber @i.ExpiresAt.ToLocalTime().ToString("d. MMMM 'kl.' HH:mm") · lavet af @i.CreatedBy</span></div>
+                    <form method="post" action="/admin/invitation/@i.Id/slet"><button class="btn danger small" type="submit">Slet</button></form>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+<div class="card mt" id="familier">
+    <h2>👪 Familier</h2>
+    <p class="muted small">Børnenes navne vises ikke her. »Nulstil« laver en engangskode, så en voksen, der har mistet adgangskoden eller telefon og gendannelseskoder, kan vælge ny adgangskode og sætte en ny authenticator-app op.</p>
+    @if (Model.Families.Count == 0)
+    {
+        <p class="muted">Ingen familier endnu.</p>
+    }
+    else
+    {
+        <ul class="member-list">
+            @foreach (var f in Model.Families)
+            {
+                <li>
+                    <div class="row between">
+                        <div>
+                            <b class="family-code" style="font-size:1.1rem">@Codes.Pretty(f.Family.Code)</b>
+                            <div class="small muted">Oprettet @f.Family.CreatedAt.ToLocalTime().ToString("d. MMMM yyyy") · @f.Children børn · @f.Devices godkendte enheder · @(f.LastLogin is { } l ? $"sidst aktiv {l.ToLocalTime():d. MMMM}" : "aldrig logget ind")</div>
+                        </div>
+                        <details>
+                            <summary class="small" style="cursor:pointer">Slet familien</summary>
+                            <form method="post" action="/admin/familie/@f.Family.Id/slet" class="row mt">
+                                <input type="text" name="confirmCode" placeholder="Skriv familiekoden" autocomplete="off" style="max-width:180px">
+                                <button class="btn danger small" type="submit">Slet</button>
+                            </form>
+                        </details>
+                    </div>
+                    <div class="row mt" style="gap:8px">
+                        @foreach (var p in f.Parents)
+                        {
+                            <form method="post" action="/admin/nulstil/@p.Id" class="row" style="gap:6px">
+                                <span class="chip">@p.DisplayName @(p.TwoFactorEnabled ? "🔐" : "⚠️ uden app")</span>
+                                <button class="btn ghost small" type="submit" title="Lav en nulstillingskode til @p.DisplayName">Nulstil</button>
+                            </form>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</div>

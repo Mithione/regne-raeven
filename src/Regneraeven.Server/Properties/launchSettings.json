@@ -4,7 +4,7 @@
     "local": {
       "commandName": "Project",
       "launchBrowser": false,
-      "applicationUrl": "http://localhost:5188",
+      "applicationUrl": "https://localhost:7188;http://localhost:5188",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "ConnectionStrings__Regneraeven": "Data Source=App_Data/regneraeven-web.db",

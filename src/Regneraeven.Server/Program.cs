@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Regneraeven.Server.Admin;
 using Regneraeven.Server.Auth;
 using Regneraeven.Web;
 
@@ -52,6 +53,8 @@ builder.Services.AddAuthorizationBuilder()
         .RequireClaim(SecurityClaims.AuthMethod, SecurityClaims.Mfa));
 // A parent who hasn't set up the authenticator app yet can only reach the setup page.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.MvcOptions>(o => o.Filters.Add<RequireParentMfaFilter>());
+// The admin area: Microsoft Entra ID, only when Admin:TenantId and Admin:ClientId are set.
+builder.AddAdmin();
 builder.Services.AddScoped<FamilyService>();
 builder.Services.AddScoped<DeviceService>();
 builder.Services.AddLoginRateLimit(builder.Configuration);

@@ -161,10 +161,62 @@ public class FamilyService(AuthDb auth, AppDb app, UserManager<Member> users, Ti
     public async Task DeleteFamilyAsync(Member parent)
     {
         RequireParent(parent);
-        var familyId = parent.FamilyId;
+        await DeleteFamilyByIdAsync(parent.FamilyId);
+    }
+
+    /// <summary>Also used by the administrator.</summary>
+    public async Task DeleteFamilyByIdAsync(string familyId)
+    {
         await app.Profiles.Where(p => p.FamilyId == familyId).ExecuteDeleteAsync();
-        // Members, their Identity rows and join codes go with the family (cascade).
+        // Members (with their Identity rows and reset codes), devices and join codes go with the family (cascade).
         await auth.Families.Where(f => f.Id == familyId).ExecuteDeleteAsync();
+    }
+
+    /// <summary>
+    /// May a new family be created with this code? The setting Registration:Open lets anyone in; the code in
+    /// Registration:InviteCode works any number of times; codes from the admin page work once.
+    /// Returns the admin code to mark as used once the family exists.
+    /// </summary>
+    public async Task<OneTimeCode?> CheckInviteAsync(string? code, string? configuredCode, bool open)
+    {
+        if (open) return null;
+        if (configuredCode is { Length: > 0 } && string.Equals(code?.Trim(), configuredCode, StringComparison.OrdinalIgnoreCase)) return null;
+        var hash = Codes.Hash(code ?? "");
+        var invite = await auth.OneTimeCodes.FirstOrDefaultAsync(c => c.CodeHash == hash && c.Kind == OneTimeCodeKind.Invite);
+        if (invite is null || invite.UsedAt is not null || invite.ExpiresAt < Now || Codes.Normalize(code).Length == 0)
+            throw new FamilyException("Invitationskoden er forkert eller udløbet.");
+        return invite;
+    }
+
+    public async Task MarkUsedAsync(OneTimeCode code)
+    {
+        code.UsedAt = Now;
+        await auth.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// An adult with a reset code from the administrator chooses a new password. The authenticator app and recovery
+    /// codes are cleared, so the adult sets up a new app right after (the code proves who they are instead).
+    /// </summary>
+    public async Task<Member> ResetParentAsync(string? familyCode, string? name, string? resetCode, string? newPassword)
+    {
+        const string wrong = "Familiekode, navn eller nulstillingskode passer ikke – eller koden er udløbet.";
+        var member = await FindForLoginAsync(familyCode, name);
+        var hash = Codes.Hash(resetCode ?? "");
+        var code = await auth.OneTimeCodes.FirstOrDefaultAsync(c => c.CodeHash == hash && c.Kind == OneTimeCodeKind.Reset);
+        if (member is null || member.Kind != MemberKind.Parent || code is null || code.MemberId != member.Id
+            || code.UsedAt is not null || code.ExpiresAt < Now || Codes.Normalize(resetCode).Length == 0)
+            throw new FamilyException(wrong);
+
+        var token = await users.GeneratePasswordResetTokenAsync(member);
+        Check(await users.ResetPasswordAsync(member, token, newPassword ?? ""));
+        await users.SetTwoFactorEnabledAsync(member, false);
+        await users.ResetAuthenticatorKeyAsync(member);
+        await users.GenerateNewTwoFactorRecoveryCodesAsync(member, 0);
+        await users.SetLockoutEndDateAsync(member, null);
+        await users.ResetAccessFailedCountAsync(member);
+        await MarkUsedAsync(code);
+        return member;
     }
 
     public async Task ChangePasswordAsync(Member parent, string? current, string? newPassword)

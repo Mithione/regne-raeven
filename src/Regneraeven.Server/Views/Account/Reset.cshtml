@@ -1,0 +1,35 @@
+@model ResetForm
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Nulstil login";
+}
+<div class="hero mt">
+    <img src="@Ui.Assets/img/fox.svg" alt="">
+    <div>
+        <h1>Nulstil dit login</h1>
+        <p class="muted">Har du glemt adgangskoden eller mistet både telefon og gendannelseskoder? En anden voksen i familien kan ikke hjælpe her – bed administratoren om en <b>nulstillingskode</b>. Den virker én gang i 24 timer.</p>
+    </div>
+</div>
+<div class="card mt-lg" style="max-width:480px">
+    @if (ViewData["Error"] is string error) { <div class="alert error">@error</div> }
+    <form method="post" action="/konto/nulstil" class="stack">
+        <div>
+            <label class="field" for="FamilyCode">Familiekode</label>
+            <input type="text" id="FamilyCode" name="FamilyCode" value="@Model.FamilyCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="Fx K7M3-Q2PD">
+        </div>
+        <div>
+            <label class="field" for="Name">Dit navn</label>
+            <input type="text" id="Name" name="Name" value="@Model.Name" autocomplete="username" required maxlength="40">
+        </div>
+        <div>
+            <label class="field" for="ResetCode">Nulstillingskode</label>
+            <input type="text" id="ResetCode" name="ResetCode" value="@Model.ResetCode" autocomplete="off" autocapitalize="characters" spellcheck="false" required placeholder="Fx ABCD-EFGH-JK">
+        </div>
+        <div>
+            <label class="field" for="Password">Ny adgangskode <span class="muted small">(mindst @MemberSetup.PasswordLength tegn)</span></label>
+            <input type="password" id="Password" name="Password" autocomplete="new-password" required minlength="@MemberSetup.PasswordLength">
+        </div>
+        <button class="btn big" type="submit">Gem og sæt ny app op</button>
+    </form>
+    <p class="small muted mt"><a href="/konto/log-ind?mode=voksen">Tilbage til log ind</a></p>
+</div>

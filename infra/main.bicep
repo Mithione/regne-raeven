@@ -4,6 +4,7 @@
 //  - the app logs in to Blob Storage with a managed identity – no storage keys anywhere (shared keys are turned off)
 //  - no Log Analytics workspace (logs cost money); use "az containerapp logs show" when needed
 //  - optional budget alert by e-mail
+//  - optional admin area signed in with Microsoft Entra ID (app registration: infra/admin-app.ps1)
 // Deploy: see docs/azure.md
 
 @description('Azure region. Choose one in the EU – the app stores children\'s data.')
@@ -26,9 +27,15 @@ param registryUsername string
 @secure()
 param registryPassword string
 
-@description('Code new families must enter to create an account. Empty = anyone can sign up.')
+@description('Optional code that works any number of times to create a family. Empty = only one-time invitations from the admin page.')
 @secure()
 param inviteCode string = ''
+
+@description('Entra ID tenant id for the admin area (printed by infra/admin-app.ps1). Empty = no admin area.')
+param adminTenantId string = ''
+
+@description('Client id of the admin app registration (printed by infra/admin-app.ps1). Empty = no admin area.')
+param adminClientId string = ''
 
 @description('E-mail for the budget alert. Empty = no budget.')
 param budgetEmail string = ''
@@ -141,6 +148,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           }
           env: [
             { name: 'Registration__InviteCode', secretRef: 'invite-code' }
+            { name: 'Admin__TenantId', value: adminTenantId }
+            { name: 'Admin__ClientId', value: adminClientId }
             { name: 'LITESTREAM_AZURE_ACCOUNT_NAME', value: storage.name }
             // Which managed identity Litestream (Azure SDK) logs in with.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }

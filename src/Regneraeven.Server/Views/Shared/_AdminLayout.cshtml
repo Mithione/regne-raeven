@@ -1,0 +1,29 @@
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+<!doctype html>
+<html lang="da">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>@ViewData["Title"] – Regneræven admin</title>
+    <link rel="icon" href="@Ui.Assets/img/fox.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=12">
+    <meta name="rr-token" content="@Antiforgery.GetAndStoreTokens(Context).RequestToken">
+</head>
+<body>
+<main class="main" style="max-width:1100px;margin:0 auto">
+    <div class="row between">
+        <a class="brand" href="/admin"><img src="@Ui.Assets/img/fox.svg" alt="" width="36"> <b>Regneræven · admin</b></a>
+        <form method="post" action="/admin/log-ud" class="row">
+            <span class="small muted">@ViewData["Admin"]</span>
+            <button class="btn ghost small" type="submit">Log ud</button>
+        </form>
+    </div>
+    @if (TempData["Error"] is string err) { <div class="alert error mt">@err</div> }
+    @if (TempData["Info"] is string info) { <div class="alert info mt">@info</div> }
+    @if (TempData["NewCode"] is string code) { <div class="alert warn mt">@code<br><span class="small">Koden vises kun nu.</span></div> }
+    @RenderBody()
+</main>
+<script src="@Ui.Assets/js/site.js?v=10"></script>
+</body>
+</html>

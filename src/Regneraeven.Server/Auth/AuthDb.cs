@@ -68,6 +68,28 @@ public class TrustedDevice
     public DateTime? LastUsedAt { get; set; }
 }
 
+public enum OneTimeCodeKind { Invite = 0, Reset = 1 }
+
+/// <summary>
+/// One-time codes made by an administrator: an invitation to create a family, or a reset code that lets an adult
+/// who has lost their password (or phone and recovery codes) choose a new password and set up a new authenticator.
+/// </summary>
+public class OneTimeCode
+{
+    public int Id { get; set; }
+    public OneTimeCodeKind Kind { get; set; }
+    /// <summary>SHA-256 of the code – the code itself is only shown once.</summary>
+    public string CodeHash { get; set; } = "";
+    /// <summary>Reset codes: the adult it is for.</summary>
+    public string? MemberId { get; set; }
+    /// <summary>The administrator's note ("Familien Hansen").</summary>
+    public string? Note { get; set; }
+    public string CreatedBy { get; set; } = "";
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
+}
+
 /// <summary>Families, logins and the cookie keys. Lives in the same SQLite file as the app data, in its own tables.</summary>
 public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member>(options), IDataProtectionKeyContext
 {
@@ -77,6 +99,7 @@ public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member
     public DbSet<Family> Families => Set<Family>();
     public DbSet<JoinCode> JoinCodes => Set<JoinCode>();
     public DbSet<TrustedDevice> TrustedDevices => Set<TrustedDevice>();
+    public DbSet<OneTimeCode> OneTimeCodes => Set<OneTimeCode>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder b)
@@ -115,6 +138,17 @@ public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member
             e.Property(d => d.CreatedBy).HasMaxLength(64);
             e.HasIndex(d => d.TokenHash).IsUnique();
             e.HasOne<Family>().WithMany().HasForeignKey(d => d.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<OneTimeCode>(e =>
+        {
+            e.Property(c => c.CodeHash).HasMaxLength(64);
+            e.Property(c => c.MemberId).HasMaxLength(64);
+            e.Property(c => c.Note).HasMaxLength(100);
+            e.Property(c => c.CreatedBy).HasMaxLength(200);
+            e.HasIndex(c => c.CodeHash).IsUnique();
+            // A reset code disappears with the adult it was made for.
+            e.HasOne<Member>().WithMany().HasForeignKey(c => c.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

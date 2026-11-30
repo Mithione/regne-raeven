@@ -3,7 +3,7 @@
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Opret familie";
-    var needsCode = !string.IsNullOrEmpty(Config["Registration:InviteCode"]);
+    var needsCode = !Config.GetValue("Registration:Open", false);
 }
 <div class="hero mt">
     <img src="@Ui.Assets/img/fox.svg" alt="">
@@ -30,7 +30,7 @@
             <div>
                 <label class="field" for="InviteCode">Invitationskode</label>
                 <input type="text" id="InviteCode" name="InviteCode" value="@Model.InviteCode" autocomplete="off" required>
-                <div class="field-help">Regneræven er kun åben for inviterede familier.</div>
+                <div class="field-help">Regneræven er kun åben for inviterede familier. Koden har I fået af den, der inviterede jer.</div>
             </div>
         }
         <button class="btn big" type="submit">Opret familie</button>

@@ -4,7 +4,8 @@ Hjemmeside-udgaven (`src/Regneraeven.Server`) er den samme app som Windows-progr
 
 - **Familier uden e-mail.** En familie har en *familiekode* (fx `K7M3-Q2PD`). Forældre logger ind med familiekode, navn, adgangskode **og en kode fra en authenticator-app**. Børn trykker på deres navn og deres **billedkode** (fire billeder i rækkefølge) – men kun på enheder, en forælder har **godkendt**.
 - **Én SQLite-fil** i containeren, som [Litestream](https://litestream.io) løbende kopierer til **Azure Blob Storage**.
-- **Invitationskode** (valgfri), så kun inviterede familier kan oprette sig.
+- **Kun inviterede familier:** engangs-invitationskoder fra admin-delen (eller en fast kode i indstillingerne).
+- **Admin-del** (`/admin`) med log ind via **Microsoft Entra ID** – kun for brugere med app-rollen *Admin*.
 
 ## Det billigste setup (ca. 0 kr./md.)
 
@@ -16,6 +17,7 @@ Hjemmeside-udgaven (`src/Regneraeven.Server`) er den samme app som Windows-progr
 | Container-image | GitHub Container Registry (bygges af GitHub Actions) | 0 kr. (container-lager og -trafik er gratis indtil videre) |
 | Logning | Ingen Log Analytics | 0 kr. |
 | Budget-alarm | E-mail ved 80 % af budgettet og hvis prognosen går over 100 % | 0 kr. |
+| Admin-login | Microsoft Entra ID (app-registrering i din egen tenant, ingen client secret) | 0 kr. |
 
 Når ingen bruger siden, kører der intet. Den første side efter en pause tager nogle sekunder (containeren starter og henter databasen fra Blob Storage).
 
@@ -30,14 +32,14 @@ Alle logger ind med to ting: noget de *ved* og noget de *har*.
 | **Voksen** | Familiekode, navn og adgangskode (mindst 10 tegn) | Telefon med authenticator-app (6-cifret kode). Mistet telefon: en af 10 gendannelseskoder | 2 timer uden brug, og væk når browseren lukkes |
 | **Barn** | Billedkode (4 af 16 billeder) | En enhed, som en voksen har godkendt | 30 dage på enheden |
 
-- **Ny familie:** *Opret familie* (`/konto/opret`) med invitationskoden → sæt authenticator-appen op (QR-kode) → gem gendannelseskoderne → opret børnene under **👪 Familie**.
+- **Ny familie:** *Opret familie* (`/konto/opret`) med en invitationskode fra admin-delen → sæt authenticator-appen op (QR-kode) → gem gendannelseskoderne → opret børnene under **👪 Familie**.
 - **Anden voksen:** Den første laver en engangskode under **👪 Familie** (gyldig 24 timer). Den anden bruger den på `/konto/deltag` og sætter sin egen app op.
 - **Godkend en enhed:** Log ind som voksen på enheden (fx børnenes iPad) → **👪 Familie** → *Godkend denne enhed*. Login-siden viser derefter familiens børn, og de logger ind ved at trykke på deres navn og billedkode. Enheder kan fjernes igen, og så bliver børn på den logget ud inden for få minutter.
 - **Forældre-tilstand:** På barnets skærm trykker en voksen **👪 For voksne**. Barnet logges ud, og den voksne logger ind med adgangskode og app-kode.
 - Et barns login virker kun sammen med enhedens cookie. Et stjålet login-cookie kan ikke bruges på en anden enhed.
 - Efter 6 forkerte forsøg er login låst i 15 minutter. En forælder kan låse et barn op med det samme ved at give en ny billedkode. Højst 20 login-forsøg pr. 5 minutter fra samme IP-adresse.
 - Et barn ser kun sin egen profil. Kun voksne kan oprette/slette børn, ændre klasse, godkende enheder og skrive rigtige belønninger.
-- **Glemt noget:** Et barn får en ny billedkode af en forælder. En voksen, der har mistet telefonen, logger ind med en gendannelseskode og vælger *Ny telefon / app*. En voksen, der har glemt adgangskoden eller mistet både telefon og koder, kan i dag kun hjælpes af en anden voksen i familien (admin-nulstilling kommer senere).
+- **Glemt noget:** Et barn får en ny billedkode af en forælder. En voksen, der har mistet telefonen, logger ind med en gendannelseskode og vælger *Ny telefon / app*. En voksen, der har glemt adgangskoden eller mistet både telefon og koder, får en **nulstillingskode** af administratoren og bruger den på `/konto/nulstil` (ny adgangskode, derefter ny authenticator-app).
 
 ## Første gang
 
@@ -52,14 +54,34 @@ az login
 az group create --name rg-regneraeven --location swedencentral
 az deployment group create --resource-group rg-regneraeven --template-file infra/main.bicep `
   --parameters image=ghcr.io/mithione/regne-raeven:latest registryUsername=Mithione `
-               registryPassword=<GITHUB-TOKEN> inviteCode=<KODE> budgetEmail=<DIN-EMAIL> budgetAmount=25
+               registryPassword=<GITHUB-TOKEN> budgetEmail=<DIN-EMAIL> budgetAmount=25
 ```
 
-Kommandoen skriver adressen (`url`) til sidst. Åbn den, opret familien med invitationskoden, sæt authenticator-appen op, opret børnene under **👪 Familie**, og godkend den enhed, børnene skal bruge. Tabellerne oprettes automatisk ved første start.
+Kommandoen skriver adressen (`url`) til sidst. Tabellerne oprettes automatisk ved første start.
 
 > Rettigheden til Blob Storage kan være op til 10 minutter om at slå igennem. Indtil da genstarter containeren et par gange – det er forventet.
 
-**4. (Valgfrit) Eget domæne**, fx `regneraeven.dk`: Container Apps → *Custom domains* → tilføj domænet og et gratis administreret certifikat.
+**4. Admin-delen (Entra ID).** Opret app-registreringen og giv dig selv rollen *Admin* (kræver PowerShell 7):
+
+```powershell
+./infra/admin-app.ps1 -AppUrl <URL-FRA-TRIN-3>
+```
+
+Scriptet skriver `adminTenantId` og `adminClientId`. Kør deployment-kommandoen fra trin 3 igen med dem tilføjet:
+
+```powershell
+  ... adminTenantId=<TENANT-ID> adminClientId=<CLIENT-ID>
+```
+
+Åbn `<url>/admin`, log ind med din Microsoft-konto, og lav en invitationskode til jer selv. Opret familien på `<url>/konto/opret`, sæt authenticator-appen op, opret børnene under **👪 Familie**, og godkend den enhed, børnene skal bruge.
+
+- Kun log ind – Regneræven henter ikke noget fra Microsoft Graph, og der er ingen client secret, der skal fornyes.
+- Kun brugere, der har fået rollen *Admin* på app-registreringen, kan logge ind. Flere administratorer: Entra ID → *Enterprise applications* → *Regneraeven admin* → *Users and groups*.
+- Slå to-trins-login til for din Microsoft-konto (fx *Security defaults*), så admin-delen også er beskyttet af to faktorer.
+- Admin-delen kræver https – også lokalt (`https://localhost:7188/admin`).
+- Uden `adminTenantId`/`adminClientId` findes admin-delen ikke. Så kan familier kun oprettes med den faste kode i parameteren `inviteCode`.
+
+**5. (Valgfrit) Eget domæne**, fx `regneraeven.dk`: Container Apps → *Custom domains* → tilføj domænet og et gratis administreret certifikat. Kør derefter `./infra/admin-app.ps1 -AppUrl https://regneraeven.dk`, så Entra ID kender den nye adresse.
 
 ## Opdatere
 
@@ -90,7 +112,7 @@ litestream restore -o regneraeven.db abs://<STORAGE-KONTO>@litestream/regneraeve
 dotnet run --project src/Regneraeven.Server --launch-profile local
 ```
 
-Åbn http://localhost:5188 – invitationskoden lokalt er `raev`. Databasen ligger i `src/Regneraeven.Server/App_Data/` (ikke med i git). Lokalt kører Litestream ikke.
+Åbn https://localhost:7188 (eller http://localhost:5188) – invitationskoden lokalt er `raev`. Databasen ligger i `src/Regneraeven.Server/App_Data/` (ikke med i git). Lokalt kører Litestream ikke. Admin-delen lokalt: kør `infra/admin-app.ps1` (den tilføjer `https://localhost:7188` som adresse) og sæt `Admin__TenantId` og `Admin__ClientId` som miljøvariabler.
 
 Tests af login og familier: `dotnet test tests/Regneraeven.Server.Tests`.
 
@@ -108,8 +130,18 @@ Familier og logins (kun hjemmesiden) har deres egne:
 dotnet ef migrations add <Navn> -p src/Regneraeven.Server -s src/Regneraeven.Server --context AuthDb -o Data/Auth
 ```
 
+## Admin-delen
+
+| Hvad | Hvordan |
+|---|---|
+| **Invitationer** | *Lav invitationskode* (med en note om, hvem den er til). Koden virker én gang i 14 dage og vises kun én gang. |
+| **Nulstil en voksen** | Tryk *Nulstil* ved den voksne. Koden virker én gang i 24 timer – giv den til personen (fx på telefon). De vælger ny adgangskode på `/konto/nulstil` og sætter en ny authenticator-app op. |
+| **Slet en familie** | Skriv familiekoden for at bekræfte. Alt slettes: logins, enheder, profiler, opgaver og XP. |
+| **Overblik** | Antal familier, voksne, børn og godkendte enheder, og hvornår familien sidst var aktiv. Børnenes navne vises ikke. |
+
+Alle admin-handlinger skrives i loggen (`az containerapp logs show --name regneraeven --resource-group rg-regneraeven`).
+
 ## Senere forbedringer
 
 - **Passkeys** for voksne som alternativ til authenticator-appen (understøttet i .NET 10).
-- **Admin med Microsoft Entra ID:** et `/admin`-område (kun for administratorer) til invitationskoder, nulstilling og sletning.
 - Automatisk udrulning fra GitHub Actions til Azure (OIDC), så `az containerapp update` ikke skal køres i hånden.

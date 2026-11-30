@@ -15,7 +15,7 @@ namespace Regneraeven.Server.Tests;
 public sealed record Page(HttpStatusCode Status, string Html, string? Location);
 
 /// <summary>The website with a fresh SQLite file per test class.</summary>
-public sealed class Site : WebApplicationFactory<Program>
+public class Site : WebApplicationFactory<Program>
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "regneraeven-tests-" + Guid.NewGuid().ToString("N"));
 
@@ -84,12 +84,24 @@ public sealed partial class Browser(HttpClient http, CookieContainer cookies)
 {
     public CookieContainer Cookies => cookies;
 
+    /// <summary>The page the anti-forgery token is read from (it belongs to whoever is logged in on that page).</summary>
+    public string TokenPage { get; set; } = "/konto/log-ind";
+
+    /// <summary>Signed in to the admin area with these Entra app roles (see AdminSite).</summary>
+    public Browser AsAdmin(string roles = "Admin")
+    {
+        http.DefaultRequestHeaders.Remove(TestAdminAuth.Header);
+        http.DefaultRequestHeaders.Add(TestAdminAuth.Header, roles);
+        TokenPage = "/admin";
+        return this;
+    }
+
     public async Task<Page> GetAsync(string url) => await ReadAsync(await http.GetAsync(url));
 
     public async Task<Page> PostAsync(string url, params (string Key, string Value)[] fields)
     {
         // The anti-forgery token belongs to whoever is logged in right now; the login page shows it to everyone.
-        var page = await GetAsync("/konto/log-ind");
+        var page = await GetAsync(TokenPage);
         var token = TokenRegex().Match(page.Html).Groups[1].Value;
         var form = fields.Append(("__RequestVerificationToken", token)).Select(f => new KeyValuePair<string, string>(f.Item1, f.Item2));
         return await ReadAsync(await http.PostAsync(url, new FormUrlEncodedContent(form)));

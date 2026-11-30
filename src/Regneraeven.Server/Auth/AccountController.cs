@@ -41,6 +41,14 @@ public sealed class RegisterForm
     public string? InviteCode { get; set; }
 }
 
+public sealed class ResetForm
+{
+    public string? FamilyCode { get; set; }
+    public string? Name { get; set; }
+    public string? ResetCode { get; set; }
+    public string? Password { get; set; }
+}
+
 public sealed class JoinForm
 {
     public string? JoinCode { get; set; }
@@ -73,6 +81,7 @@ public class AccountController(
     private const string DeviceNotApproved = "Denne enhed er ikke godkendt til børn endnu. En voksen logger ind og godkender den under »👪 Familie«.";
 
     private string? InviteCode => config["Registration:InviteCode"] is { Length: > 0 } c ? c : null;
+    private bool RegistrationOpen => config.GetValue("Registration:Open", false);
 
     [HttpGet("log-ind"), AllowAnonymous]
     public async Task<IActionResult> Login(string? returnUrl, string? mode)
@@ -214,11 +223,11 @@ public class AccountController(
     [HttpPost("opret"), AllowAnonymous, EnableRateLimiting(RateLimits.Login)]
     public async Task<IActionResult> Register(RegisterForm form)
     {
-        if (InviteCode is { } code && !string.Equals(form.InviteCode?.Trim(), code, StringComparison.OrdinalIgnoreCase))
-            return FormError(form, "Invitationskoden er forkert.");
         try
         {
+            var invite = await families.CheckInviteAsync(form.InviteCode, InviteCode, RegistrationOpen);
             var (family, parent) = await families.CreateFamilyAsync(form.Name, form.Password);
+            if (invite is not null) await families.MarkUsedAsync(invite);
             await signIn.SignInAsync(parent, isPersistent: false);
             await LoggedInAsync(parent);
             RememberFamily(family.Code);
@@ -247,6 +256,28 @@ public class AccountController(
         }
         catch (FamilyException ex)
         {
+            return FormError(form, ex.Message);
+        }
+    }
+
+    /// <summary>An adult with a reset code from the administrator: new password, then a new authenticator app.</summary>
+    [HttpGet("nulstil"), AllowAnonymous]
+    public IActionResult Reset() => View(new ResetForm { FamilyCode = Request.Cookies[FamilyCookie] is { } c ? Codes.Pretty(Codes.Normalize(c)) : null });
+
+    [HttpPost("nulstil"), AllowAnonymous, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> Reset(ResetForm form)
+    {
+        try
+        {
+            var parent = await families.ResetParentAsync(form.FamilyCode, form.Name, form.ResetCode, form.Password);
+            await signIn.SignInAsync(parent, isPersistent: false);
+            await LoggedInAsync(parent);
+            TempData["Info"] = "Din nye adgangskode er gemt. Sæt nu en authenticator-app op igen.";
+            return Redirect(RequireParentMfaFilter.SetupPath);
+        }
+        catch (FamilyException ex)
+        {
+            form.Password = null;
             return FormError(form, ex.Message);
         }
     }
