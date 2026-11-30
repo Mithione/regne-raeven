@@ -75,6 +75,8 @@ public static class RegneraevenApp
             o.HeaderName = "RequestVerificationToken";
             o.Cookie.Name = "rr.af";
         });
+        // One-time messages ("Gemt!") between two pages.
+        services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(o => o.Cookie.Name = "rr.msg");
         services.AddControllersWithViews(o =>
             {
                 o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());

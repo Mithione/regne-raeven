@@ -23,8 +23,21 @@ public class PrivacyTests(PrivacySite site) : IClassFixture<PrivacySite>
         Assert.Contains("Privatliv og cookies", page.Html);
         Assert.Contains("raeven@example.test", page.Html);
         // Every cookie the site sets is explained.
-        foreach (var cookie in new[] { "rr.auth", "rr.2fa", "rr.device", "rr.family", "rr.profile", "rr.af", "rr.admin" })
+        foreach (var cookie in new[] { "rr.auth", "rr.2fa", "rr.device", "rr.family", "rr.profile", "rr.msg", "rr.af", "rr.admin" })
             Assert.Contains($"<b>{cookie}</b>", page.Html);
+    }
+
+    [Fact]
+    public async Task The_site_only_sets_cookies_named_on_the_page()
+    {
+        // A parent's ordinary day: sign up, set up the app, add a child (a "saved" message), approve the device.
+        var mor = await site.NewFamilyAsync("Cookiemor");
+        await mor.Browser.AddChildAsync("Smule");
+        await mor.Browser.PostAsync("/familie/enhed", ("name", "Tablet"));
+        await mor.Browser.GetAsync("/familie");
+        var page = (await site.NewBrowser().GetAsync("/privatliv")).Html;
+        foreach (System.Net.Cookie cookie in mor.Browser.Cookies.GetAllCookies())
+            Assert.Contains($"<b>{cookie.Name}</b>", page);
     }
 
     [Fact]

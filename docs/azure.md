@@ -63,6 +63,8 @@ Kommandoen skriver adressen (`url`) til sidst. Tabellerne oprettes automatisk ve
 
 `privacyContact` er den kontakt (fx en e-mailadresse), der står på siden **Privatliv og cookies** (`<url>/privatliv`). Familierne skal kunne skrive til dig for at få indsigt i eller slette deres data. Læs siden igennem, før andre familier end jeres egen begynder at bruge Regneræven: den beskriver, hvad der gemmes, hvor (vælg en region i EU, fx `swedencentral`), hvor længe, og hvilke cookies siden bruger. Ændrer du, hvad der gemmes, så ret også `src/Regneraeven.Server/Views/Privacy/Index.cshtml` og datoen i `PrivacyController`.
 
+> **Kun ét Container Apps-miljø pr. region.** Har abonnementet allerede et miljø i regionen (fejlen `MaxNumberOfRegionalEnvironmentsInSubExceeded`), så kør i det eksisterende med `environmentId=<ID>` (find id'et med `az containerapp env list --query "[].id"`). Regneræven får stadig sin egen resource-gruppe, storage og identiteter. Bemærk: sender det miljø logs til Log Analytics, kommer Regnerævens logs også dertil (koster lidt).
+
 > Rettigheden til Blob Storage kan være op til 10 minutter om at slå igennem. Indtil da genstarter containeren et par gange – det er forventet.
 
 **4. Admin-delen (Entra ID).** Opret app-registreringen og giv dig selv rollen *Admin* (kræver PowerShell 7):

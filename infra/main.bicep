@@ -3,6 +3,7 @@
 //  - the data is one SQLite file inside the container; Litestream copies every change to Blob Storage (a few øre a month)
 //  - the app logs in to Blob Storage with a managed identity – no storage keys anywhere (shared keys are turned off)
 //  - no Log Analytics workspace (logs cost money); use "az containerapp logs show" when needed
+//    (with environmentId the app joins an existing environment instead, and its logs go wherever that one sends them)
 //  - optional budget alert by e-mail
 //  - optional admin area signed in with Microsoft Entra ID (app registration: infra/admin-app.ps1)
 //  - optional automatic deployment from GitHub Actions (OIDC – no Azure secrets stored in GitHub)
@@ -53,6 +54,9 @@ param budgetStartDate string = '2026-12-01'
 @description('GitHub repository (owner/name) that may deploy new images from its main branch, e.g. Mithione/regne-raeven. Empty = no automatic deployment.')
 param githubRepo string = ''
 
+@description('Resource id of an existing Container Apps environment to run in (a subscription may only have one per region). Empty = create a new one.')
+param environmentId string = ''
+
 var suffix = uniqueString(resourceGroup().id)
 var storageName = take(toLower('${name}${suffix}'), 24)
 var blobContainerName = 'litestream'
@@ -61,6 +65,7 @@ var blobDataContributor = subscriptionResourceId('Microsoft.Authorization/roleDe
 var contributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c')
 var reader = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')
 var deployFromGitHub = !empty(githubRepo)
+var shareEnvironment = !empty(environmentId)
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${name}-id'
@@ -109,7 +114,7 @@ resource blobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
+resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = if (!shareEnvironment) {
   name: '${name}-env'
   location: location
   properties: {
@@ -125,7 +130,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
     userAssignedIdentities: { '${identity.id}': {} }
   }
   properties: {
-    managedEnvironmentId: environment.id
+    managedEnvironmentId: shareEnvironment ? environmentId : environment.id
     configuration: {
       // Only one version runs at a time: two copies writing to the same backup would lose data.
       activeRevisionsMode: 'Single'
@@ -142,10 +147,11 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           passwordSecretRef: 'registry-password'
         }
       ]
-      secrets: [
-        { name: 'registry-password', value: registryPassword }
-        { name: 'invite-code', value: inviteCode }
-      ]
+      // Container Apps refuses empty secrets, so the invite code is only added when there is one.
+      secrets: concat(
+        [ { name: 'registry-password', value: registryPassword } ],
+        empty(inviteCode) ? [] : [ { name: 'invite-code', value: inviteCode } ]
+      )
     }
     template: {
       containers: [
@@ -156,15 +162,14 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             cpu: json('0.25')
             memory: '0.5Gi'
           }
-          env: [
-            { name: 'Registration__InviteCode', secretRef: 'invite-code' }
+          env: concat(empty(inviteCode) ? [] : [ { name: 'Registration__InviteCode', secretRef: 'invite-code' } ], [
             { name: 'Admin__TenantId', value: adminTenantId }
             { name: 'Admin__ClientId', value: adminClientId }
             { name: 'Privacy__Contact', value: privacyContact }
             { name: 'LITESTREAM_AZURE_ACCOUNT_NAME', value: storage.name }
             // Which managed identity Litestream (Azure SDK) logs in with.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
-          ]
+          ])
           volumeMounts: [
             { volumeName: 'data', mountPath: '/data' }
           ]
@@ -261,6 +266,17 @@ resource deployCanRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = if
     roleDefinitionId: reader
     principalId: deployIdentity!.properties.principalId
     principalType: 'ServicePrincipal'
+  }
+}
+
+// In a shared environment (another resource group), updating the app also needs "join" on that environment.
+module deployCanJoinEnvironment 'join-environment.bicep' = if (deployFromGitHub && shareEnvironment) {
+  name: '${name}-deploy-join'
+  scope: resourceGroup(split(environmentId, '/')[2], split(environmentId, '/')[4])
+  params: {
+    environmentName: last(split(environmentId, '/'))
+    principalId: deployIdentity!.properties.principalId
+    roleName: '${name} deploy: join Container Apps environment'
   }
 }
 
