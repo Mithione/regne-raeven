@@ -27,11 +27,17 @@ public class Site : WebApplicationFactory<Program>
         builder.UseSetting("RateLimit:LoginAttempts", "10000");
     }
 
+    /// <summary>The test server's address (WebApplicationFactory's default).</summary>
+    public const string Origin = "http://localhost";
+
     /// <summary>A new browser (own cookies, no automatic redirects).</summary>
     public Browser NewBrowser(CookieContainer? cookies = null)
     {
         cookies ??= new CookieContainer();
-        return new Browser(CreateDefaultClient(new CookieContainerHandler(cookies)), cookies);
+        var http = CreateDefaultClient(new CookieContainerHandler(cookies));
+        // Like a real browser: requests say which site they come from (passkeys check it).
+        http.DefaultRequestHeaders.Add("Origin", Origin);
+        return new Browser(http, cookies);
     }
 
     /// <summary>A family with one parent who has finished setting up the authenticator app.</summary>

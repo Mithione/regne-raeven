@@ -180,6 +180,36 @@
             <form method="post" action="/familie/gendannelseskoder"><button class="btn secondary small" type="submit">Lav nye gendannelseskoder</button></form>
             <form method="post" action="/familie/ny-authenticator"><button class="btn ghost small" type="submit">Ny telefon / app</button></form>
         </div>
+        <h3 class="mt-lg" id="adgangsnoegler">🔑 Adgangsnøgler</h3>
+        <p class="small muted">Log ind med fingeraftryk, ansigt eller telefonens PIN i stedet for adgangskode og kode fra appen. Nøglen bliver på din telefon eller computer – vi gemmer kun den offentlige del.</p>
+        @if (Model.Passkeys.Count > 0)
+        {
+            <ul class="member-list">
+                @foreach (var pk in Model.Passkeys.OrderBy(p => p.CreatedAt))
+                {
+                    <li class="row between">
+                        <div>
+                            <b>@pk.Name</b>
+                            <div class="small muted">Tilføjet @pk.CreatedAt.ToLocalTime().ToString("d. MMMM yyyy")</div>
+                        </div>
+                        <form method="post" action="/familie/adgangsnoegle/slet">
+                            <input type="hidden" name="id" value="@Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(pk.CredentialId)">
+                            <button class="btn danger small" type="submit">Fjern</button>
+                        </form>
+                    </li>
+                }
+            </ul>
+        }
+        @if (Model.Passkeys.Count < FamilyController.MaxPasskeys)
+        {
+            <form method="post" action="/familie/adgangsnoegle" id="passkey-add" class="row" data-passkey-only hidden>
+                <input type="hidden" name="credential">
+                <input type="text" name="name" maxlength="40" placeholder="Navn, fx Min iPhone" autocomplete="off" style="max-width:220px">
+                <button class="btn small" type="button" id="passkey-add-btn">Tilføj adgangsnøgle</button>
+            </form>
+            <div class="alert error" id="passkey-add-error" hidden></div>
+        }
+        <p class="small muted" data-passkey-only hidden>Authenticator-appen og gendannelseskoderne virker stadig, fx hvis du mister telefonen.</p>
         <h3 class="mt-lg">Skift din adgangskode</h3>
         <form method="post" action="/familie/adgangskode" class="stack">
             <input type="text" name="username" value="@Model.Me.DisplayName" autocomplete="username" hidden>
@@ -206,4 +236,12 @@
 
 @section Scripts {
 <partial name="_PicturePadScript" />
+<partial name="_PasskeyScript" />
+<script>
+document.getElementById('passkey-add-btn')?.addEventListener('click', () => {
+  const error = document.getElementById('passkey-add-error');
+  error.hidden = true;
+  rrPasskey.run(document.getElementById('passkey-add'), '/familie/adgangsnoegle/muligheder', true, msg => { error.textContent = msg; error.hidden = false; });
+});
+</script>
 }

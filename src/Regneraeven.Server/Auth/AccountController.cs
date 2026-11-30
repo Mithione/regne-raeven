@@ -59,7 +59,7 @@ public sealed class JoinForm
 /// <summary>
 /// Logging in:
 ///  - a child chooses itself and taps its picture code – only on a device a parent has approved (second factor);
-///  - an adult types family code, name, password and a code from the authenticator app (second factor).
+///  - an adult types family code, name, password and a code from the authenticator app (second factor) – or uses a passkey.
 /// Also: create a family, join a family, set up the authenticator, parent mode, log out.
 /// </summary>
 [Route("konto"), AllowWithoutProfile, AllowWithoutMfa]
@@ -142,6 +142,38 @@ public class AccountController(
         // Password only: an adult who never finished setting up the authenticator app.
         await LoggedInAsync(member);
         return Redirect(RequireParentMfaFilter.SetupPath);
+    }
+
+    /// <summary>Passkey login, step 1: a fresh challenge for the browser (any of the site's passkeys may answer it).</summary>
+    [HttpPost("adgangsnoegle/muligheder"), AllowAnonymous, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> PasskeyOptions() =>
+        Content(await signIn.MakePasskeyRequestOptionsAsync(null), "application/json");
+
+    /// <summary>
+    /// Passkey login, step 2: the signed answer from the phone/PC. A passkey is something the adult has (the device) and
+    /// something they know or are (PIN, fingerprint, face – the browser is told to require it), so it counts as both factors.
+    /// </summary>
+    [HttpPost("adgangsnoegle"), AllowAnonymous, EnableRateLimiting(RateLimits.Login)]
+    public async Task<IActionResult> PasskeyLogin(string? credential, string? returnUrl)
+    {
+        var form = new LoginForm { Mode = "voksen", ReturnUrl = returnUrl, FamilyCode = Request.Cookies[FamilyCookie] is { } c ? Codes.Pretty(Codes.Normalize(c)) : null };
+        PasskeyAssertionResult<Member>? result = null;
+        if (!string.IsNullOrEmpty(credential))
+        {
+            try { result = await signIn.PerformPasskeyAssertionAsync(credential); }
+            catch (InvalidOperationException) { } // no passkey login in progress (an old page, or the challenge cookie expired)
+        }
+        if (result is not { Succeeded: true, User: { Kind: MemberKind.Parent } member })
+            return await LoginErrorAsync(form, await devices.CurrentAsync(), "Adgangsnøglen virkede ikke. Prøv igen, eller log ind med adgangskode og kode fra appen.");
+        if (await users.IsLockedOutAsync(member) || !await signIn.CanSignInAsync(member))
+            return await LoginErrorAsync(form, await devices.CurrentAsync(), "For mange forkerte forsøg. Prøv igen om et kvarter.");
+
+        await users.AddOrUpdatePasskeyAsync(member, result.Passkey); // remembers the new signature counter
+        await users.ResetAccessFailedCountAsync(member);
+        await signIn.SignInWithClaimsAsync(member, isPersistent: false, [new Claim(SecurityClaims.AuthMethod, SecurityClaims.Mfa)]);
+        await LoggedInAsync(member);
+        if (await auth.Families.Where(f => f.Id == member.FamilyId).Select(f => f.Code).FirstOrDefaultAsync() is { } code) RememberFamily(code);
+        return Redirect(Url.IsLocalUrl(returnUrl) ? returnUrl! : "/profiler");
     }
 
     [HttpGet("kode"), AllowAnonymous]

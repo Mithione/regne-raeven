@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Regneraeven.Server.Auth;
 
@@ -153,9 +154,15 @@ public class AuthDb(DbContextOptions<AuthDb> options) : IdentityDbContext<Member
     }
 }
 
-/// <summary>Used by "dotnet ef" only.</summary>
+/// <summary>Used by "dotnet ef" only. Gets the same Identity options as the website, so the model has the same tables.</summary>
 public class AuthDbDesignFactory : IDesignTimeDbContextFactory<AuthDb>
 {
-    public AuthDb CreateDbContext(string[] args) => new(new DbContextOptionsBuilder<AuthDb>()
-        .UseSqlite("Data Source=design.db", sql => sql.MigrationsHistoryTable(AuthDb.HistoryTable)).Options);
+    public AuthDb CreateDbContext(string[] args)
+    {
+        var services = new ServiceCollection().Configure<IdentityOptions>(MemberSetup.Configure).BuildServiceProvider();
+        return new(new DbContextOptionsBuilder<AuthDb>()
+            .UseSqlite("Data Source=design.db", sql => sql.MigrationsHistoryTable(AuthDb.HistoryTable))
+            .UseApplicationServiceProvider(services)
+            .Options);
+    }
 }

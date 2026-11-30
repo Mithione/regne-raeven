@@ -38,6 +38,9 @@ param adminTenantId string = ''
 @description('Client id of the admin app registration (printed by infra/admin-app.ps1). Empty = no admin area.')
 param adminClientId string = ''
 
+@description('Contact shown on the privacy page (/privatliv), e.g. an e-mail address families can write to. Empty = "the person who gave you the invitation code".')
+param privacyContact string = ''
+
 @description('E-mail for the budget alert. Empty = no budget.')
 param budgetEmail string = ''
 
@@ -157,6 +160,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'Registration__InviteCode', secretRef: 'invite-code' }
             { name: 'Admin__TenantId', value: adminTenantId }
             { name: 'Admin__ClientId', value: adminClientId }
+            { name: 'Privacy__Contact', value: privacyContact }
             { name: 'LITESTREAM_AZURE_ACCOUNT_NAME', value: storage.name }
             // Which managed identity Litestream (Azure SDK) logs in with.
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }

@@ -1,0 +1,56 @@
+@* Passkeys (WebAuthn) in the browser: fetch options from the server, let the phone/PC make or use the passkey,
+   and put the answer into a hidden form field. Elements with [data-passkey-only] are shown only where passkeys work. *@
+<script>
+window.rrPasskey = (function () {
+  'use strict';
+  const supported = !!(window.PublicKeyCredential && navigator.credentials);
+  if (supported) document.querySelectorAll('[data-passkey-only]').forEach(e => e.hidden = false);
+
+  const token = document.querySelector('meta[name="rr-token"]')?.content || '';
+  const fromB64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0)).buffer;
+  const toB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  async function options(url) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Accept': 'application/json', 'RequestVerificationToken': token } });
+    if (!res.ok) throw new Error(res.status === 429 ? 'For mange forsøg. Vent lidt og prøv igen.' : 'Noget gik galt. Prøv igen.');
+    return res.json();
+  }
+
+  // Newer browsers can do the JSON conversion themselves; older ones get it done by hand.
+  function creationOptions(json) {
+    if (PublicKeyCredential.parseCreationOptionsFromJSON) return PublicKeyCredential.parseCreationOptionsFromJSON(json);
+    return { ...json, challenge: fromB64(json.challenge), user: { ...json.user, id: fromB64(json.user.id) },
+      excludeCredentials: (json.excludeCredentials || []).map(c => ({ ...c, id: fromB64(c.id) })) };
+  }
+  function requestOptions(json) {
+    if (PublicKeyCredential.parseRequestOptionsFromJSON) return PublicKeyCredential.parseRequestOptionsFromJSON(json);
+    return { ...json, challenge: fromB64(json.challenge), allowCredentials: (json.allowCredentials || []).map(c => ({ ...c, id: fromB64(c.id) })) };
+  }
+  function toJson(cred) {
+    if (typeof cred.toJSON === 'function') return JSON.stringify(cred.toJSON());
+    const r = cred.response, response = { clientDataJSON: toB64(r.clientDataJSON) };
+    if (r.attestationObject) { response.attestationObject = toB64(r.attestationObject); response.transports = r.getTransports ? r.getTransports() : []; }
+    if (r.authenticatorData) { response.authenticatorData = toB64(r.authenticatorData); response.signature = toB64(r.signature); if (r.userHandle) response.userHandle = toB64(r.userHandle); }
+    return JSON.stringify({ id: cred.id, rawId: toB64(cred.rawId), type: cred.type, response,
+      authenticatorAttachment: cred.authenticatorAttachment || null, clientExtensionResults: cred.getClientExtensionResults() });
+  }
+
+  // Runs the browser dialog and submits the form with the answer. Cancelling the dialog just does nothing.
+  async function run(form, optionsUrl, create, onError) {
+    try {
+      const json = await options(optionsUrl);
+      const cred = create
+        ? await navigator.credentials.create({ publicKey: creationOptions(json) })
+        : await navigator.credentials.get({ publicKey: requestOptions(json) });
+      if (!cred) return;
+      form.querySelector('[name="credential"]').value = toJson(cred);
+      form.submit();
+    } catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) return; // cancelled or timed out
+      onError(e && e.name === 'InvalidStateError' ? 'Denne enhed har allerede en adgangsnøgle til dig.' : (e && e.message) || 'Noget gik galt. Prøv igen.');
+    }
+  }
+
+  return { supported, run };
+})();
+</script>

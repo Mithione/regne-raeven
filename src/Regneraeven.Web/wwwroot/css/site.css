@@ -103,6 +103,7 @@ p { margin: 0 0 .8em; }
 .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .grid.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .grid.auto { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+[hidden] { display: none !important; }
 .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
 .stack > * + * { margin-top: 14px; }

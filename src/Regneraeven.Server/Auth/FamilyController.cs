@@ -11,7 +11,7 @@ public sealed record FamilyChild(Member Member, Profile? Profile);
 
 public sealed record FamilyModel(
     Family Family, Member Me, List<Member> Parents, List<FamilyChild> Children, string? NewJoinCode, string? NewFamilyCode,
-    List<TrustedDevice> Devices, TrustedDevice? ThisDevice, int RecoveryCodesLeft);
+    List<TrustedDevice> Devices, TrustedDevice? ThisDevice, int RecoveryCodesLeft, IList<UserPasskeyInfo> Passkeys);
 
 /// <summary>
 /// For parents (logged in with both factors): the family code, children (name, picture code, delete), approved devices,
@@ -39,7 +39,7 @@ public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users,
         return View(new FamilyModel(family, me, members.Where(m => m.Kind == MemberKind.Parent).ToList(), children,
             TempData["NewJoinCode"] as string, TempData["NewFamilyCode"] as string,
             await devices.ListAsync(me.FamilyId), await devices.CurrentAsync() is { } d && d.FamilyId == me.FamilyId ? d : null,
-            await users.CountRecoveryCodesAsync(me)));
+            await users.CountRecoveryCodesAsync(me), await users.GetPasskeysAsync(me)));
     }
 
     [HttpPost("barn")]
@@ -107,6 +107,63 @@ public class FamilyController(AuthDb auth, AppDb app, UserManager<Member> users,
         await signIn.SignInWithClaimsAsync(me, isPersistent: false, [new System.Security.Claims.Claim(SecurityClaims.AuthMethod, SecurityClaims.Mfa)]);
         TempData[AccountController.NewAuthenticatorFlag] = "1";
         return Redirect(RequireParentMfaFilter.SetupPath);
+    }
+
+    /// <summary>A passkey, step 1: what the browser should create (a fresh challenge, and the passkeys the adult already has).</summary>
+    [HttpPost("adgangsnoegle/muligheder")]
+    public async Task<IActionResult> PasskeyCreationOptions()
+    {
+        var me = await MeAsync();
+        var family = await auth.Families.SingleAsync(f => f.Id == me.FamilyId);
+        // The name is what the phone/PC shows in its list of passkeys – same as in the authenticator app.
+        var json = await signIn.MakePasskeyCreationOptionsAsync(new PasskeyUserEntity
+        {
+            Id = me.Id,
+            Name = $"{me.DisplayName} ({Codes.Pretty(family.Code)})",
+            DisplayName = me.DisplayName,
+        });
+        return Content(json, "application/json");
+    }
+
+    /// <summary>A passkey, step 2: the new public key from the browser. Only the public key is stored.</summary>
+    [HttpPost("adgangsnoegle")]
+    public Task<IActionResult> AddPasskey(string? credential, string? name) => Do(async me =>
+    {
+        PasskeyAttestationResult? result = null;
+        if (!string.IsNullOrEmpty(credential))
+        {
+            try { result = await signIn.PerformPasskeyAttestationAsync(credential); }
+            catch (InvalidOperationException) { } // nothing in progress (an old page, or the challenge cookie expired)
+        }
+        if (result is not { Succeeded: true } || result.UserEntity.Id != me.Id)
+            throw new FamilyException("Adgangsnøglen blev ikke gemt. Prøv igen.");
+        if ((await users.GetPasskeysAsync(me)).Count >= MaxPasskeys)
+            throw new FamilyException($"Du kan højst have {MaxPasskeys} adgangsnøgler. Fjern en, du ikke bruger.");
+        result.Passkey.Name = CleanName(name);
+        if (!(await users.AddOrUpdatePasskeyAsync(me, result.Passkey)).Succeeded) throw new FamilyException("Adgangsnøglen blev ikke gemt. Prøv igen.");
+        TempData["Info"] = $"Adgangsnøglen »{result.Passkey.Name}« er klar. Næste gang kan du logge ind med den i stedet for adgangskode og kode.";
+    }, "#mig");
+
+    /// <summary>Removes a passkey (e.g. a lost phone). Other sessions of this adult end within a few minutes.</summary>
+    [HttpPost("adgangsnoegle/slet")]
+    public Task<IActionResult> RemovePasskey(string? id) => Do(async me =>
+    {
+        byte[] credentialId;
+        try { credentialId = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlDecode(id ?? ""); }
+        catch (FormatException) { throw new FamilyException("Adgangsnøglen findes ikke."); }
+        if (credentialId.Length == 0 || await users.GetPasskeyAsync(me, credentialId) is null) throw new FamilyException("Adgangsnøglen findes ikke.");
+        await users.RemovePasskeyAsync(me, credentialId);
+        await users.UpdateSecurityStampAsync(me);
+        await signIn.SignInWithClaimsAsync(me, isPersistent: false, [new System.Security.Claims.Claim(SecurityClaims.AuthMethod, SecurityClaims.Mfa)]);
+        TempData["Info"] = "Adgangsnøglen er fjernet.";
+    }, "#mig");
+
+    public const int MaxPasskeys = 10;
+
+    private static string CleanName(string? name)
+    {
+        var clean = string.Join(' ', (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return clean.Length == 0 ? "Adgangsnøgle" : clean.Length > 40 ? clean[..40] : clean;
     }
 
     [HttpPost("voksen-kode")]

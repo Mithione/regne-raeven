@@ -95,6 +95,6 @@ dotnet ef migrations add <Navn> -p src/Regneraeven.Web -s src/Regneraeven.Deskto
 
 - Den indbyggede server lytter kun på `127.0.0.1` på en tilfældig port.
 - Hver opstart får en tilfældig adgangsnøgle. Kun programmets eget vindue kender den, så andre programmer og hjemmesider kan ikke tale med serveren.
-- Hjemmesiden: alle logger ind med to faktorer – voksne med adgangskode + authenticator-app, børn med billedkode på en enhed, en voksen har godkendt (se [docs/azure.md](docs/azure.md#sådan-logger-man-ind)).
+- Hjemmesiden: alle logger ind med to faktorer – voksne med adgangskode + authenticator-app eller en adgangsnøgle (passkey), børn med billedkode på en enhed, en voksen har godkendt (se [docs/azure.md](docs/azure.md#sådan-logger-man-ind)).
 - Alle formularer er beskyttet mod CSRF (anti-forgery tokens).
 - Facit til en spilopgave sendes først til browseren, når opgaven er løst eller opgivet.

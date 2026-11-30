@@ -29,17 +29,18 @@ Alle logger ind med to ting: noget de *ved* og noget de *har*.
 
 | Hvem | Ved | Har | Session |
 |---|---|---|---|
-| **Voksen** | Familiekode, navn og adgangskode (mindst 10 tegn) | Telefon med authenticator-app (6-cifret kode). Mistet telefon: en af 10 gendannelseskoder | 2 timer uden brug, og væk når browseren lukkes |
+| **Voksen** | Familiekode, navn og adgangskode (mindst 10 tegn) | Telefon med authenticator-app (6-cifret kode). Mistet telefon: en af 10 gendannelseskoder. **Eller** en adgangsnøgle (passkey) i stedet for både adgangskode og kode | 2 timer uden brug, og væk når browseren lukkes |
 | **Barn** | Billedkode (4 af 16 billeder) | En enhed, som en voksen har godkendt | 30 dage på enheden |
 
 - **Ny familie:** *Opret familie* (`/konto/opret`) med en invitationskode fra admin-delen → sæt authenticator-appen op (QR-kode) → gem gendannelseskoderne → opret børnene under **👪 Familie**.
+- **Adgangsnøgle (passkey):** En voksen, der er logget ind, kan under **👪 Familie** tilføje adgangsnøgler (højst 10), fx på sin telefon eller computer. Derefter er *🔑 Log ind med adgangsnøgle* nok – telefonen/computeren beder om fingeraftryk, ansigt eller PIN, så det tæller som begge faktorer. Kun den offentlige nøgle gemmes. Authenticator-appen skal stadig sættes op først, og den og gendannelseskoderne virker fortsat som reserve.
 - **Anden voksen:** Den første laver en engangskode under **👪 Familie** (gyldig 24 timer). Den anden bruger den på `/konto/deltag` og sætter sin egen app op.
 - **Godkend en enhed:** Log ind som voksen på enheden (fx børnenes iPad) → **👪 Familie** → *Godkend denne enhed*. Login-siden viser derefter familiens børn, og de logger ind ved at trykke på deres navn og billedkode. Enheder kan fjernes igen, og så bliver børn på den logget ud inden for få minutter.
 - **Forældre-tilstand:** På barnets skærm trykker en voksen **👪 For voksne**. Barnet logges ud, og den voksne logger ind med adgangskode og app-kode.
 - Et barns login virker kun sammen med enhedens cookie. Et stjålet login-cookie kan ikke bruges på en anden enhed.
 - Efter 6 forkerte forsøg er login låst i 15 minutter. En forælder kan låse et barn op med det samme ved at give en ny billedkode. Højst 20 login-forsøg pr. 5 minutter fra samme IP-adresse.
 - Et barn ser kun sin egen profil. Kun voksne kan oprette/slette børn, ændre klasse, godkende enheder og skrive rigtige belønninger.
-- **Glemt noget:** Et barn får en ny billedkode af en forælder. En voksen, der har mistet telefonen, logger ind med en gendannelseskode og vælger *Ny telefon / app*. En voksen, der har glemt adgangskoden eller mistet både telefon og koder, får en **nulstillingskode** af administratoren og bruger den på `/konto/nulstil` (ny adgangskode, derefter ny authenticator-app).
+- **Glemt noget:** Et barn får en ny billedkode af en forælder. En voksen, der har mistet telefonen, logger ind med en gendannelseskode og vælger *Ny telefon / app*. En voksen, der har glemt adgangskoden eller mistet både telefon og koder, får en **nulstillingskode** af administratoren og bruger den på `/konto/nulstil` (ny adgangskode, derefter ny authenticator-app). Nulstillingen sletter også den voksnes adgangsnøgler. En mistet telefon med en adgangsnøgle fjernes under **👪 Familie** (*Fjern*).
 
 ## Første gang
 
@@ -55,10 +56,12 @@ az group create --name rg-regneraeven --location swedencentral
 az deployment group create --resource-group rg-regneraeven --template-file infra/main.bicep `
   --parameters image=ghcr.io/mithione/regne-raeven:latest registryUsername=Mithione `
                registryPassword=<GITHUB-TOKEN> budgetEmail=<DIN-EMAIL> budgetAmount=25 `
-               githubRepo=Mithione/regne-raeven
+               githubRepo=Mithione/regne-raeven privacyContact=<KONTAKT>
 ```
 
 Kommandoen skriver adressen (`url`) til sidst. Tabellerne oprettes automatisk ved første start.
+
+`privacyContact` er den kontakt (fx en e-mailadresse), der står på siden **Privatliv og cookies** (`<url>/privatliv`). Familierne skal kunne skrive til dig for at få indsigt i eller slette deres data. Læs siden igennem, før andre familier end jeres egen begynder at bruge Regneræven: den beskriver, hvad der gemmes, hvor (vælg en region i EU, fx `swedencentral`), hvor længe, og hvilke cookies siden bruger. Ændrer du, hvad der gemmes, så ret også `src/Regneraeven.Server/Views/Privacy/Index.cshtml` og datoen i `PrivacyController`.
 
 > Rettigheden til Blob Storage kan være op til 10 minutter om at slå igennem. Indtil da genstarter containeren et par gange – det er forventet.
 
@@ -158,12 +161,8 @@ dotnet ef migrations add <Navn> -p src/Regneraeven.Server -s src/Regneraeven.Ser
 | Hvad | Hvordan |
 |---|---|
 | **Invitationer** | *Lav invitationskode* (med en note om, hvem den er til). Koden virker én gang i 14 dage og vises kun én gang. |
-| **Nulstil en voksen** | Tryk *Nulstil* ved den voksne. Koden virker én gang i 24 timer – giv den til personen (fx på telefon). De vælger ny adgangskode på `/konto/nulstil` og sætter en ny authenticator-app op. |
+| **Nulstil en voksen** | Tryk *Nulstil* ved den voksne. Koden virker én gang i 24 timer – giv den til personen (fx på telefon). De vælger ny adgangskode på `/konto/nulstil` og sætter en ny authenticator-app op. Deres adgangsnøgler slettes. |
 | **Slet en familie** | Skriv familiekoden for at bekræfte. Alt slettes: logins, enheder, profiler, opgaver og XP. |
 | **Overblik** | Antal familier, voksne, børn og godkendte enheder, og hvornår familien sidst var aktiv. Børnenes navne vises ikke. |
 
 Alle admin-handlinger skrives i loggen (`az containerapp logs show --name regneraeven --resource-group rg-regneraeven`).
-
-## Senere forbedringer
-
-- **Passkeys** for voksne som alternativ til authenticator-appen (understøttet i .NET 10).

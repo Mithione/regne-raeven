@@ -1,0 +1,94 @@
+@model PrivacyModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Privatliv og cookies";
+}
+<h1>🔒 Privatliv og cookies</h1>
+<p class="muted">Kort fortalt: Vi gemmer så lidt som muligt, kun for at Regneræven kan virke. Ingen reklamer, ingen sporing, ingen salg af data, og intet kræver e-mail eller telefonnummer.</p>
+
+<div class="card">
+    <h2>Hvem står bag?</h2>
+    <p>Regneræven er et privat hobbyprojekt – ikke en virksomhed. Den, der driver siden, er dataansvarlig.</p>
+    @if (Model.Contact is { } contact)
+    {
+        <p>Kontakt: <b>@contact</b></p>
+    }
+    else
+    {
+        <p>Kontakt den, der gav jer invitationskoden.</p>
+    }
+</div>
+
+<div class="card">
+    <h2>Hvad gemmer vi?</h2>
+    <h3>Om familien</h3>
+    <ul>
+        <li>Familiekoden og hvornår familien blev oprettet.</li>
+        <li>Hvilke enheder (fx »Idas iPad«) en voksen har godkendt til børnene, og hvornår de sidst blev brugt.</li>
+    </ul>
+    <h3>Om de voksne</h3>
+    <ul>
+        <li>Navnet, som I selv skriver det (fx »Mor«).</li>
+        <li>Adgangskoden – kun som en <i>hash</i>, så ingen (heller ikke vi) kan læse den.</li>
+        <li>Nøglen til authenticator-appen, gendannelseskoderne og den offentlige del af eventuelle adgangsnøgler (passkeys).</li>
+        <li>Hvornår der sidst blev logget ind, og antal forkerte forsøg i træk (for at kunne låse ved gætteri).</li>
+    </ul>
+    <h3>Om børnene</h3>
+    <ul>
+        <li>Fornavn eller kælenavn, klasse, farve, avatar og indstillinger som oplæsningsstemme og -tempo.</li>
+        <li>Billedkoden – kun som en <i>hash</i>.</li>
+        <li>Det, barnet laver i Regneræven: opgaver og lektier, det selv skriver ind (tekst, egne svar og noter), øveopgaver og svar, skriveøvelser, XP, guld, stime og værelset.</li>
+        <li>Hvornår barnet sidst loggede ind.</li>
+    </ul>
+    <p class="small muted">Vi beder aldrig om efternavn, e-mail, telefonnummer, adresse, fødselsdato, billeder eller skole. Skriv kun fornavn eller kælenavn, og skriv ikke personlige oplysninger i opgaverne.</p>
+</div>
+
+<div class="card">
+    <h2>Hvorfor?</h2>
+    <p>Kun for at levere Regneræven til jer: så I kan logge ind sikkert, og så barnet kan fortsætte, hvor det slap. Vi bruger ikke oplysningerne til andet, laver ingen profilering og deler dem ikke med nogen.</p>
+    <p>Et barns login oprettes altid af en forælder. Forælderen giver dermed samtykke på barnets vegne og kan til enhver tid slette barnet igen.</p>
+</div>
+
+<div class="card">
+    <h2>Hvor ligger oplysningerne?</h2>
+    <ul>
+        <li>På <b>Microsoft Azure i et datacenter i EU</b>. Databasen ligger hos programmet, og en løbende sikkerhedskopi ligger i Azure Blob Storage samme sted. Microsoft er databehandler, og sikkerhedskopien er krypteret.</li>
+        <li>Sikkerhedskopien kan kun åbnes med et Microsoft-login (programmets egen identitet eller administratorens) – der findes ingen lagernøgler, der kan blive væk.</li>
+        <li>Administratoren logger ind med Microsoft Entra ID og kan kun se et overblik: familiekoder, antal voksne og børn, de voksnes navne og hvornår familien sidst var aktiv – ikke børnenes navne eller hvad de har lavet.</li>
+    </ul>
+</div>
+
+<div class="card">
+    <h2>Hvor længe?</h2>
+    <ul>
+        <li>Så længe familien findes. En voksen kan under <b>👪 Familie</b> slette et barn eller hele familien med det samme.</li>
+        <li>Slettede oplysninger forsvinder fra sikkerhedskopierne inden for ca. 14 dage.</li>
+        <li>For at bremse gætteri tæller serveren login-forsøg pr. IP-adresse i nogle minutter i hukommelsen. IP-adresserne bliver ikke gemt.</li>
+    </ul>
+</div>
+
+<div class="card">
+    <h2>Cookies</h2>
+    <p>Regneræven bruger kun cookies, der er nødvendige for, at siden virker – derfor spørger vi ikke om lov. Ingen cookies fra andre, ingen statistik og ingen reklame. Skrifttyperne ligger på vores egen server.</p>
+    <ul class="member-list">
+        <li><b>rr.auth</b> – at du er logget ind. Voksne: væk når browseren lukkes, eller efter 2 timer uden brug. Børn: op til 30 dage.</li>
+        <li><b>rr.2fa</b> – kortvarigt (5 minutter) mellem adgangskode og kode fra appen, og mens en adgangsnøgle bruges.</li>
+        <li><b>rr.device</b> – at enheden er godkendt til børnene. Op til 400 dage, fornyes når et barn logger ind.</li>
+        <li><b>rr.family</b> – familiekoden, så den er udfyldt næste gang. 1 år.</li>
+        <li><b>rr.profile</b> – hvilken profil der er valgt. 1 år.</li>
+        <li><b>rr.af</b> – beskytter formularer mod forfalskede indsendelser. Væk når browseren lukkes.</li>
+        <li><b>rr.admin</b> – kun for administratoren. 1 time.</li>
+    </ul>
+</div>
+
+<div class="card">
+    <h2>Oplæsning og indtaling</h2>
+    <p>Oplæsning (🔊) og <b>🎤 Indtal</b> bruger jeres browsers egne stemmer og talegenkendelse – Regneræven sender intet videre. Men nogle browsere gør: Chrome og Edge sender lyden fra 🎤 Indtal til Google eller Microsoft for at lave den om til tekst, og browserens »online«-stemmer (fx i Edge) sender teksten, der læses op. Regneræven modtager kun den færdige tekst. Vil I undgå det, så skriv opgaverne i stedet for at indtale dem, og lad være med at trykke 🔊.</p>
+</div>
+
+<div class="card">
+    <h2>Jeres rettigheder</h2>
+    <p>I har ret til at få at vide, hvad vi har gemt om jer og jeres børn, få det rettet eller slettet, og få det udleveret. Det meste kan I selv under <b>👪 Familie</b> – ellers kontakt os. I kan også klage til <a href="https://www.datatilsynet.dk" rel="noopener">Datatilsynet</a>.</p>
+</div>
+
+<p class="small muted">Senest opdateret @Model.Updated.ToString("d. MMMM yyyy").</p>

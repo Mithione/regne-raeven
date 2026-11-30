@@ -77,6 +77,13 @@
             </div>
             <button class="btn big" type="submit">Videre</button>
         </form>
+        <form method="post" action="/konto/adgangsnoegle" id="passkey-login" class="stack mt" data-passkey-only hidden>
+            <input type="hidden" name="credential">
+            <input type="hidden" name="returnUrl" value="@form.ReturnUrl">
+            <div class="small muted" style="text-align:center">– eller –</div>
+            <button class="btn secondary big" type="button" id="passkey-login-btn">🔑 Log ind med adgangsnøgle</button>
+            <div class="alert error" id="passkey-login-error" hidden></div>
+        </form>
         <p class="small muted mt"><a href="/konto/nulstil">Glemt adgangskoden?</a></p>
         <p class="small muted mt">Ny familie? <a href="/konto/opret">Opret jeres familie</a> · Har du fået en kode fra en anden voksen? <a href="/konto/deltag">Bliv en del af familien</a></p>
     </div>
@@ -84,7 +91,14 @@
 
 @section Scripts {
 <partial name="_PicturePadScript" />
+<partial name="_PasskeyScript" />
 <script>
+// Passkey: no family code, name or password – the phone/PC knows who you are.
+document.getElementById('passkey-login-btn').addEventListener('click', () => {
+  const error = document.getElementById('passkey-login-error');
+  error.hidden = true;
+  rrPasskey.run(document.getElementById('passkey-login'), '/konto/adgangsnoegle/muligheder', false, msg => { error.textContent = msg; error.hidden = false; });
+});
 // Switch between the child and the adult form.
 document.querySelectorAll('[data-mode]').forEach(r => r.addEventListener('change', () => {
   const mode = document.querySelector('[data-mode]:checked').value;

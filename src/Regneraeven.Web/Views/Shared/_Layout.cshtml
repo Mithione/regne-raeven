@@ -15,7 +15,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@(string.IsNullOrEmpty(title) ? "Regneræven" : title + " – Regneræven")</title>
     <link rel="icon" href="@Ui.Assets/img/fox.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=12">
+    <link rel="stylesheet" href="@Ui.Assets/css/site.css?v=13">
     <meta name="rr-token" content="@Xsrf()">
 </head>
 <body class="@Ui.ThemeClass(profile)" data-voice="@(profile?.Voice ?? "kvinde")" data-rate="@(profile?.SpeechRate ?? "rolig")">
@@ -66,6 +66,10 @@
         @if (options.LogoutPath is { } logout && loggedIn)
         {
             <form method="post" action="@logout" class="center"><button class="btn ghost small" type="submit">Log ud</button></form>
+        }
+        @if (options.PrivacyPath is { } privacy)
+        {
+            <a class="small muted center" href="@privacy" style="display:block;margin-top:10px">Privatliv og cookies</a>
         }
     </aside>
     <main class="main">

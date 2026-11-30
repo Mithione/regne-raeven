@@ -213,6 +213,8 @@ public class FamilyService(AuthDb auth, AppDb app, UserManager<Member> users, Ti
         await users.SetTwoFactorEnabledAsync(member, false);
         await users.ResetAuthenticatorKeyAsync(member);
         await users.GenerateNewTwoFactorRecoveryCodesAsync(member, 0);
+        // A lost or stolen phone may hold a passkey – they all go; new ones are added after logging in again.
+        foreach (var passkey in await users.GetPasskeysAsync(member)) await users.RemovePasskeyAsync(member, passkey.CredentialId);
         await users.SetLockoutEndDateAsync(member, null);
         await users.ResetAccessFailedCountAsync(member);
         await MarkUsedAsync(code);
@@ -281,6 +283,8 @@ public static class MemberSetup
 
     public static void Configure(IdentityOptions o)
     {
+        // Version 3 of Identity's tables adds passkeys (AspNetUserPasskeys). AuthDb reads it from these options.
+        o.Stores.SchemaVersion = IdentitySchemaVersions.Version3;
         // Names can be anything ("Åse", "Mor") – they are only unique within a family.
         o.User.AllowedUserNameCharacters = "";
         o.User.RequireUniqueEmail = false;

@@ -9,7 +9,7 @@ using Regneraeven.Server.Auth;
 using Regneraeven.Web;
 
 // Regneræven as a website. Same app as the Windows program (Regneraeven.Web), plus:
-//  - families without e-mail addresses: parents log in with password + authenticator app,
+//  - families without e-mail addresses: parents log in with password + authenticator app (or a passkey),
 //    children with a picture code on a device a parent has approved
 //  - one SQLite file, copied continuously to Azure Blob Storage by Litestream (see Dockerfile and litestream.yml)
 //  - settings for Azure Container Apps (HTTPS proxy, health check, keys that survive restarts)
@@ -78,6 +78,7 @@ builder.Services.AddRegneraeven(new RegneraevenOptions
     LogoutPath = "/konto/log-ud",
     FamilyPath = "/familie",
     ParentModePath = "/konto/voksen",
+    PrivacyPath = PrivacyController.Path,
 });
 
 var app = builder.Build();

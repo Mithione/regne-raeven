@@ -31,6 +31,9 @@ public sealed class RegneraevenOptions
     /// <summary>Website mode: a logged-in child's menu shows a "For voksne" button that posts here (the adult then logs in).</summary>
     public string? ParentModePath { get; init; }
 
+    /// <summary>Website mode: the menu links to the privacy policy here (also before logging in).</summary>
+    public string? PrivacyPath { get; init; }
+
     /// <summary>The Windows program: a SQLite file on this computer.</summary>
     public static RegneraevenOptions Sqlite(string databasePath)
     {
