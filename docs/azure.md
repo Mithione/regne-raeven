@@ -54,7 +54,8 @@ az login
 az group create --name rg-regneraeven --location swedencentral
 az deployment group create --resource-group rg-regneraeven --template-file infra/main.bicep `
   --parameters image=ghcr.io/mithione/regne-raeven:latest registryUsername=Mithione `
-               registryPassword=<GITHUB-TOKEN> budgetEmail=<DIN-EMAIL> budgetAmount=25
+               registryPassword=<GITHUB-TOKEN> budgetEmail=<DIN-EMAIL> budgetAmount=25 `
+               githubRepo=Mithione/regne-raeven
 ```
 
 Kommandoen skriver adressen (`url`) til sidst. Tabellerne oprettes automatisk ved første start.
@@ -81,17 +82,39 @@ Scriptet skriver `adminTenantId` og `adminClientId`. Kør deployment-kommandoen 
 - Admin-delen kræver https – også lokalt (`https://localhost:7188/admin`).
 - Uden `adminTenantId`/`adminClientId` findes admin-delen ikke. Så kan familier kun oprettes med den faste kode i parameteren `inviteCode`.
 
-**5. (Valgfrit) Eget domæne**, fx `regneraeven.dk`: Container Apps → *Custom domains* → tilføj domænet og et gratis administreret certifikat. Kør derefter `./infra/admin-app.ps1 -AppUrl https://regneraeven.dk`, så Entra ID kender den nye adresse.
+**5. Automatisk udrulning fra GitHub.** Deployment-kommandoen skriver også `githubVariables` (fem værdier, ingen af dem hemmelige). Læg dem ind på GitHub under repoets *Settings → Secrets and variables → Actions → Variables*:
+
+| Variabel | Værdi |
+|---|---|
+| `AZURE_CLIENT_ID` | fra `githubVariables` |
+| `AZURE_TENANT_ID` | fra `githubVariables` |
+| `AZURE_SUBSCRIPTION_ID` | fra `githubVariables` |
+| `AZURE_RESOURCE_GROUP` | fra `githubVariables` (`rg-regneraeven`) |
+| `AZURE_CONTAINERAPP` | fra `githubVariables` (`regneraeven`) |
+
+Kan du ikke finde dem igen: `az deployment group show --resource-group rg-regneraeven --name main --query properties.outputs.githubVariables.value`.
+
+**6. (Valgfrit) Eget domæne**, fx `regneraeven.dk`: Container Apps → *Custom domains* → tilføj domænet og et gratis administreret certifikat. Kør derefter `./infra/admin-app.ps1 -AppUrl https://regneraeven.dk`, så Entra ID kender den nye adresse.
 
 ## Opdatere
 
-Push til `main` → GitHub Actions bygger et nyt billede. Hent det i Azure:
+**Push til `main`** – så sker resten af sig selv (`.github/workflows/ci.yml`):
+
+1. Tests kører, og containeren bygges og lægges på `ghcr.io/mithione/regne-raeven:<commit-sha>`.
+2. Jobbet **deploy** logger ind i Azure med GitHubs OIDC-token og skifter Container App'en til det nye billede.
+3. Det venter, til den nye version er klar og `/healthz` svarer. Ellers bliver jobbet rødt (den gamle version kører videre, hvis den nye ikke starter).
+
+Sikkerhed: Der ligger ingen Azure-nøgler eller -adgangskoder i GitHub. Azure stoler kun på tokens fra pushes til `main` i dette repo, og deploy-identiteten (`regneraeven-deploy`) må kun ændre Container App'en og læse resource-gruppen. Pull requests kan ikke udrulle.
+
+Indtil variablerne fra trin 5 er sat, springes deploy-jobbet over. Udrulning i hånden virker stadig:
 
 ```powershell
 az containerapp update --name regneraeven --resource-group rg-regneraeven --image ghcr.io/mithione/regne-raeven:<commit-sha>
 ```
 
-**Opdatér helst, når ingen bruger siden.** Under en opdatering kører den gamle og den nye version et øjeblik samtidig, og ændringer i den gamle i netop det øjeblik kan gå tabt.
+**Push helst, når ingen bruger siden.** Under en opdatering kører den gamle og den nye version et øjeblik samtidig, og ændringer i den gamle i netop det øjeblik kan gå tabt.
+
+**Kører du `main.bicep` igen** (fx for at ændre en indstilling), så brug `image=ghcr.io/mithione/regne-raeven:latest` – det er altid det nyeste fra `main`.
 
 ## Data og backup
 
@@ -144,4 +167,3 @@ Alle admin-handlinger skrives i loggen (`az containerapp logs show --name regner
 ## Senere forbedringer
 
 - **Passkeys** for voksne som alternativ til authenticator-appen (understøttet i .NET 10).
-- Automatisk udrulning fra GitHub Actions til Azure (OIDC), så `az containerapp update` ikke skal køres i hånden.

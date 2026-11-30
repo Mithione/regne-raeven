@@ -5,6 +5,7 @@
 //  - no Log Analytics workspace (logs cost money); use "az containerapp logs show" when needed
 //  - optional budget alert by e-mail
 //  - optional admin area signed in with Microsoft Entra ID (app registration: infra/admin-app.ps1)
+//  - optional automatic deployment from GitHub Actions (OIDC – no Azure secrets stored in GitHub)
 // Deploy: see docs/azure.md
 
 @description('Azure region. Choose one in the EU – the app stores children\'s data.')
@@ -46,11 +47,17 @@ param budgetAmount int = 25
 @description('First month of the budget (must be the 1st of a month). Keep it unchanged on later deployments.')
 param budgetStartDate string = '2026-12-01'
 
+@description('GitHub repository (owner/name) that may deploy new images from its main branch, e.g. Mithione/regne-raeven. Empty = no automatic deployment.')
+param githubRepo string = ''
+
 var suffix = uniqueString(resourceGroup().id)
 var storageName = take(toLower('${name}${suffix}'), 24)
 var blobContainerName = 'litestream'
 // Built-in role "Storage Blob Data Contributor".
 var blobDataContributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+var contributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c')
+var reader = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')
+var deployFromGitHub = !empty(githubRepo)
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${name}-id'
@@ -214,3 +221,50 @@ resource budget 'Microsoft.Consumption/budgets@2023-05-01' = if (!empty(budgetEm
 
 output url string = 'https://${app.properties.configuration.ingress.fqdn}'
 output storageAccount string = storage.name
+
+// ---- Automatic deployment from GitHub Actions -------------------------------------------------------------------
+// GitHub signs a short-lived token for each workflow run; Entra ID trusts it only for pushes to main in this repository.
+// The identity may change the container app (new image) and read the resource group – nothing else.
+
+resource deployIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deployFromGitHub) {
+  name: '${name}-deploy'
+  location: location
+}
+
+resource deployFromMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials@2023-01-31' = if (deployFromGitHub) {
+  parent: deployIdentity
+  name: 'github-main'
+  properties: {
+    issuer: 'https://token.actions.githubusercontent.com'
+    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    audiences: [ 'api://AzureADTokenExchange' ]
+  }
+}
+
+resource deployCanUpdateApp 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployFromGitHub) {
+  name: guid(app.id, '${name}-deploy', contributor)
+  scope: app
+  properties: {
+    roleDefinitionId: contributor
+    principalId: deployIdentity!.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource deployCanRead 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployFromGitHub) {
+  name: guid(resourceGroup().id, '${name}-deploy', reader)
+  properties: {
+    roleDefinitionId: reader
+    principalId: deployIdentity!.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// Repository variables for GitHub (Settings → Secrets and variables → Actions → Variables). None of them are secrets.
+output githubVariables object = deployFromGitHub ? {
+  AZURE_CLIENT_ID: deployIdentity!.properties.clientId
+  AZURE_TENANT_ID: tenant().tenantId
+  AZURE_SUBSCRIPTION_ID: subscription().subscriptionId
+  AZURE_RESOURCE_GROUP: resourceGroup().name
+  AZURE_CONTAINERAPP: app.name
+} : {}

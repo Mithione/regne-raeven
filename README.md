@@ -89,7 +89,7 @@ dotnet ef migrations add <Navn> -p src/Regneraeven.Web -s src/Regneraeven.Deskto
 `src/Regneraeven.Server` er den samme app som hjemmeside: familier uden e-mail (forældre med adgangskode, børn med billedkode), én SQLite-fil som Litestream løbende kopierer til Azure Blob Storage, og valgfri invitationskode. Den køres som container på Azure Container Apps og koster ca. 0 kr./md. med de gratis kvoter. Se **[docs/azure.md](docs/azure.md)** for opsætning, priser og opdatering.
 
 - `Dockerfile` bygger hjemmesiden, `infra/main.bicep` opretter alt i Azure.
-- GitHub Actions (`.github/workflows/ci.yml`) kører tests og lægger containeren på GitHub Container Registry ved push til `main`.
+- GitHub Actions (`.github/workflows/ci.yml`) kører tests, lægger containeren på GitHub Container Registry og udruller den til Azure ved push til `main` (OIDC – ingen Azure-nøgler i GitHub).
 
 ## Sikkerhed
 

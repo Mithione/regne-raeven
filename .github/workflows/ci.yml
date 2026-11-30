@@ -1,7 +1,9 @@
 name: CI
 
 # Tests on every push and pull request, and the website container is built. On main the container is also
-# pushed to GitHub Container Registry (ghcr.io/<owner>/<repo>), ready for Azure Container Apps.
+# pushed to GitHub Container Registry (ghcr.io/<owner>/<repo>) and deployed to Azure Container Apps.
+# The deploy job logs in to Azure with GitHub's OIDC token (no Azure secrets in GitHub) and only runs once the
+# repository variables from infra/main.bicep (output githubVariables) are set – see docs/azure.md.
 on:
   push:
     branches: [main]
@@ -56,3 +58,53 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
+
+  deploy:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    # One deployment at a time; a newer push waits for the running one instead of cancelling it halfway.
+    concurrency:
+      group: deploy-azure
+      cancel-in-progress: false
+    permissions:
+      id-token: write # lets the job ask GitHub for the OIDC token that Azure trusts
+      contents: read
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP || 'rg-regneraeven' }}
+      CONTAINER_APP: ${{ vars.AZURE_CONTAINERAPP || 'regneraeven' }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy the new image
+        run: |
+          az config set extension.use_dynamic_install=yes_without_prompt --only-show-errors
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          echo "Deploying $IMAGE"
+          az containerapp update --name "$CONTAINER_APP" --resource-group "$RESOURCE_GROUP" --image "$IMAGE" --output none
+      - name: Wait until the new version answers
+        run: |
+          app() { az containerapp show --name "$CONTAINER_APP" --resource-group "$RESOURCE_GROUP" --query "$1" --output tsv; }
+          FQDN=$(app properties.configuration.ingress.fqdn)
+          # The new revision must be ready (Container Apps keeps the old one running until then) …
+          for i in $(seq 1 30); do
+            latest=$(app properties.latestRevisionName); ready=$(app properties.latestReadyRevisionName)
+            [ -n "$latest" ] && [ "$latest" = "$ready" ] && break
+            echo "Waiting for revision $latest ($i/30)"; sleep 10
+          done
+          [ "$latest" = "$ready" ] || { echo "::error::Revision $latest never became ready"; exit 1; }
+          image=$(app "properties.template.containers[0].image")
+          [ "$image" = "ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}" ] || { echo "::error::Running image is $image"; exit 1; }
+          # … and answer. The first request may wake it from zero and restore the database from Blob Storage.
+          for i in $(seq 1 18); do
+            if curl --fail --silent --max-time 20 "https://$FQDN/healthz" > /dev/null; then
+              echo "### Deployed ✅" >> "$GITHUB_STEP_SUMMARY"
+              echo "Revision \`$latest\` is live on https://$FQDN" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "Waiting for https://$FQDN/healthz ($i/18)"; sleep 10
+          done
+          echo "::error::https://$FQDN/healthz did not answer"; exit 1
