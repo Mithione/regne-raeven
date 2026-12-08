@@ -22,3 +22,6 @@ publish/
 
 ## SQLite design-time files (dotnet ef)
 design.db*
+
+## Personal VS Code workspace (also opens other repos)
+Private-Projects.code-workspace
