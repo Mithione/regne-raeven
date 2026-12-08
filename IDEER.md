@@ -9,9 +9,8 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 
 ## Planlagt
 
-- **Hjemmeside i drift:** følg `docs/azure.md` for at oprette den i Azure (ca. 0 kr./md.).
 - **Domæne:** tjek om `regneraeven.dk` er ledigt (punktum.dk).
-- **Hjemmeside-forbedringer:** »Glemt adgangskode« via e-mail, managed identity til databasen, automatisk udrulning fra GitHub Actions.
+- **Apple-apps til iPhone og iPad:** Regneræven skal bygges som app til Apple – én app med support til både iPhone og iPad. Skærmbillederne skal passe til begge størrelser (iPhone på højkant, iPad på både højkant og tværs), og regnemotoren, opgaverne og XP fra `Regneraeven.Core` genbruges. Udgives via App Store.
 
 ## Mulige forbedringer
 
@@ -25,6 +24,20 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 - Billede af opgaven fra bogen gemt sammen med en gemt opgave.
 
 ## Lavet
+
+- **Første udrulning til Azure** (30. nov. 2026): hjemmesiden kører på Azure Container Apps i et delt miljø (kun ét pr. region pr. abonnement), ca. 0 kr./md.
+
+- **Adgangsnøgler og side om privatliv** (30. nov. 2026): voksne kan logge ind med en adgangsnøgle (passkey) i stedet for adgangskode + kode fra appen; ny side `/privatliv` om hvad der gemmes, hvor, hvor længe, cookies og rettigheder.
+
+- **Automatisk udrulning fra GitHub Actions** (30. nov. 2026): push til `main` bygger containeren, udruller den til Azure med OIDC (ingen Azure-hemmeligheder i GitHub) og tjekker `/healthz`.
+
+- **Admin-del med Microsoft Entra ID** (30. nov. 2026): `/admin` med invitationskoder (14 dage), nulstillingskoder (24 timer) til voksne, der har glemt adgangskoden eller mistet telefonen, overblik uden børnenes navne og sletning af familier. Erstatter »Glemt adgangskode« via e-mail – familierne har ingen e-mail.
+
+- **To-faktor-login** (30. nov. 2026): voksne med adgangskode + authenticator-app og gendannelseskoder; børn kun på enheder, en voksen har godkendt; »For voksne« kræver fuldt voksen-login.
+
+- **Familier, billedkoder og SQLite + Litestream** (30. nov. 2026): familier uden e-mail (familiekode, voksne med adgangskode, børn med billedkode af 4 billeder), siden »Familie«; hjemmesiden bruger én SQLite-fil, som Litestream kopierer til Azure Blob Storage med managed identity. Azure SQL er fjernet.
+
+- **Opgraderet til .NET 10** (30. nov. 2026): alle projekter, NuGet-pakker, dotnet-ef, Dockerfile og GitHub Actions flyttet fra .NET 8 (som ikke længere får sikkerhedsopdateringer) til .NET 10 LTS.
 
 - **Hyggeligere værelse med flyt, vend, drej og lag** (23. nov. 2026): tegninger i legende »klistermærke«-stil med tykke konturer, gardiner, nat/dag, blinkende ræv; alle ting og ræven kan trækkes frit, vendes, drejes og lægges frem/tilbage; kassen til ting man ikke bruger; gamle værelser konverteres automatisk.
 
