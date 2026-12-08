@@ -22,18 +22,18 @@ namespace Regneraeven.Server.Tests;
 public sealed class TestAdminAuth(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
-    public const string Scheme = "TestAdmin";
+    public const string SchemeName = "TestAdmin";
     public const string Header = "X-Test-Admin-Roles";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(Header, out var roles)) return Task.FromResult(AuthenticateResult.NoResult());
-        var identity = new ClaimsIdentity(Scheme, "name", "roles");
+        var identity = new ClaimsIdentity(SchemeName, "name", "roles");
         identity.AddClaim(new Claim("name", "Test Admin"));
         identity.AddClaim(new Claim("preferred_username", "admin@example.test"));
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, "admin-oid"));
         foreach (var role in roles.ToString().Split(',', StringSplitOptions.RemoveEmptyEntries)) identity.AddClaim(new Claim("roles", role));
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme)));
+        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
     }
 }
 
@@ -47,9 +47,9 @@ public sealed class AdminSite : Site
         builder.UseSetting("Admin:ClientId", "00000000-0000-0000-0000-000000000002");
         builder.ConfigureTestServices(services =>
         {
-            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAdminAuth>(TestAdminAuth.Scheme, _ => { });
+            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAdminAuth>(TestAdminAuth.SchemeName, _ => { });
             services.PostConfigure<AuthorizationOptions>(o => o.AddPolicy(AdminSetup.Policy, p => p
-                .AddAuthenticationSchemes(TestAdminAuth.Scheme).RequireAuthenticatedUser().RequireRole(AdminSetup.Role)));
+                .AddAuthenticationSchemes(TestAdminAuth.SchemeName).RequireAuthenticatedUser().RequireRole(AdminSetup.Role)));
         });
     }
 }

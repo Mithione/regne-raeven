@@ -48,7 +48,7 @@ public class RoomTests
     {
         var layout = RoomCatalog.ParseLayout("""{"Wall":"stjerner","Bed":"mint","Plant":"kaktus","Nope":"x"}""");
         Assert.Equal(2, layout.Count); // "mint" is not a bed, "Nope" is not a slot
-        Assert.Equal("hvid", RoomCatalog.Shown(RoomSlot.Wall, layout, []).Id);          // not bought → default
+        Assert.Equal("hvid", RoomCatalog.Shown(RoomSlot.Wall, layout, [])!.Id);          // not bought → default
         Assert.Equal("stjerner", RoomCatalog.Shown(RoomSlot.Wall, layout, ["stjerner"])!.Id);
         Assert.Null(RoomCatalog.Shown(RoomSlot.Poster, layout, []));                    // optional + empty
         Assert.Equal("simpel", RoomCatalog.Shown(RoomSlot.Bed, layout, [])!.Id);
