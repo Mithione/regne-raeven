@@ -56,8 +56,11 @@ az group create --name rg-regneraeven --location swedencentral
 az deployment group create --resource-group rg-regneraeven --template-file infra/main.bicep `
   --parameters image=ghcr.io/mithione/regne-raeven:latest registryUsername=Mithione `
                registryPassword=<GITHUB-TOKEN> budgetEmail=<DIN-EMAIL> budgetAmount=25 `
-               githubRepo=Mithione/regne-raeven privacyContact=<KONTAKT>
+               githubRepo=Mithione/regne-raeven githubSubjectPrefix=repo:Mithione@38582221/regne-raeven@1469081235 `
+               privacyContact=<KONTAKT>
 ```
+
+`githubSubjectPrefix` skal svare til det, GitHub skriver i sit OIDC-token. Repoet bruger »immutable subject« (ejer- og repo-id i stedet for kun navne), så Azure kun stoler på netop dette repo, også hvis navnet senere bliver genbrugt. Værdien står i `sub_claim_prefix` fra `gh api repos/Mithione/regne-raeven/actions/oidc/customization/sub`. Passer den ikke, fejler deploy-jobbet med `AADSTS700213: No matching federated identity record`.
 
 Kommandoen skriver adressen (`url`) til sidst. Tabellerne oprettes automatisk ved første start.
 

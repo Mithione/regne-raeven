@@ -54,6 +54,9 @@ param budgetStartDate string = '2026-12-01'
 @description('GitHub repository (owner/name) that may deploy new images from its main branch, e.g. Mithione/regne-raeven. Empty = no automatic deployment.')
 param githubRepo string = ''
 
+@description('Start of the subject in GitHub\'s OIDC token, when the repository uses immutable subjects (owner and repo ids), e.g. repo:Mithione@38582221/regne-raeven@1469081235. Find it with: gh api repos/<owner>/<name>/actions/oidc/customization/sub (sub_claim_prefix). Empty = repo:<githubRepo>.')
+param githubSubjectPrefix string = ''
+
 @description('Resource id of an existing Container Apps environment to run in (a subscription may only have one per region). Empty = create a new one.')
 param environmentId string = ''
 
@@ -65,6 +68,7 @@ var blobDataContributor = subscriptionResourceId('Microsoft.Authorization/roleDe
 var contributor = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'b24988ac-6180-42a0-ab88-20f7382dd24c')
 var reader = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'acdd72a7-3385-48ef-bd42-f606fba81ae7')
 var deployFromGitHub = !empty(githubRepo)
+var githubSubject = '${empty(githubSubjectPrefix) ? 'repo:${githubRepo}' : githubSubjectPrefix}:ref:refs/heads/main'
 var shareEnvironment = !empty(environmentId)
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
@@ -245,7 +249,7 @@ resource deployFromMain 'Microsoft.ManagedIdentity/userAssignedIdentities/federa
   name: 'github-main'
   properties: {
     issuer: 'https://token.actions.githubusercontent.com'
-    subject: 'repo:${githubRepo}:ref:refs/heads/main'
+    subject: githubSubject
     audiences: [ 'api://AzureADTokenExchange' ]
   }
 }
