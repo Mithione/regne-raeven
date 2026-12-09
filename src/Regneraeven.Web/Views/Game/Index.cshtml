@@ -86,7 +86,7 @@
             <div class="card">
                 <h3>Seneste XP</h3>
                 <ul class="xp-list">
-                    @foreach (var x in Model.RecentXp) { <li><span>@x.Reason</span><b>+@x.Amount</b></li> }
+                    @foreach (var x in Model.RecentXp) { <li><span>@x.Reason</span><b>@(x.Amount == 0 && x.Gold > 0 ? $"+{x.Gold} 🪙" : $"+{x.Amount}")</b></li> }
                 </ul>
             </div>
         }
@@ -97,6 +97,7 @@
                 <li>Svære opgaver giver dobbelt så meget som lette.</li>
                 <li>Rigtigt i første forsøg: fuld XP. Andet forsøg: halv XP.</li>
                 <li>Klar alle dagens opgaver: bonus – større jo flere dage i træk.</li>
+                <li>Øv en tabel under <a href="/tabeller#oev">Tabeller</a>: XP for hver tabel og bonusguld for 3 og 5 i træk.</li>
             </ul>
         </div>
     </div>

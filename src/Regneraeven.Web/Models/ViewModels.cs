@@ -46,3 +46,6 @@ public sealed record TypingLessonModel(Regneraeven.Core.Typing.TypingLesson Less
 /// <param name="Owned">Theme and thing ids the child owns (free ones and the foxes of owned themes included).</param>
 /// <param name="Refund">Gold given back for the old room's things – shown once (0 = nothing to say).</param>
 public sealed record RoomModel(Profile Profile, List<string> Owned, Regneraeven.Core.Room.RoomState State, int Refund);
+
+/// <summary>Tabeller: tables in a row right now, tables that gave XP today and the bonuses already given today.</summary>
+public sealed record TablesModel(int InARow, int XpTablesToday, List<int> BonusesToday);

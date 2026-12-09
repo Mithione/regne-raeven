@@ -191,7 +191,6 @@ public class GameService(AppDb db, TimeProvider clock)
             Unlocks.CosmeticsUnlockedBetween(from, to).ToList())
         : null;
 
-    /// <summary>Adds XP to the profile and logs it (saved with the next SaveChanges).</summary>
     /// <summary>Adds XP – and the gold that comes with it (1 per 4 XP) – and logs it (saved with the next SaveChanges).</summary>
     public void Award(Profile p, int amount, string reason)
     {
@@ -200,6 +199,14 @@ public class GameService(AppDb db, TimeProvider clock)
         p.Xp += amount;
         p.Gold += gold;
         db.XpEvents.Add(new XpEvent { ProfileId = p.Id, Amount = amount, Gold = gold, Reason = reason });
+    }
+
+    /// <summary>Adds bonus gold without XP, and logs it like XP (saved with the next SaveChanges).</summary>
+    public void AwardGold(Profile p, int gold, string reason)
+    {
+        if (gold <= 0) return;
+        p.Gold += gold;
+        db.XpEvents.Add(new XpEvent { ProfileId = p.Id, Amount = 0, Gold = gold, Reason = reason });
     }
 
     public async Task<int> XpThisWeekAsync(Profile p)

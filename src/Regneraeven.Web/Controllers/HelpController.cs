@@ -57,9 +57,3 @@ public class HelpController : Controller
         return s;
     }
 }
-
-public class TablesController : Controller
-{
-    [HttpGet("tabeller")]
-    public IActionResult Index() => View();
-}

@@ -25,6 +25,8 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 
 ## Lavet
 
+- **XP, bonusguld og 🎤 i »Øv en tabel«** (9. dec. 2026): hver færdig tabel giver 5 XP (de første 10 om dagen); 3 tabeller i træk giver 5 guld i bonus og 5 i træk 10 guld (én gang om dagen; over 10 minutters pause starter forfra). Svarene kan siges højt: browserens talegenkendelse på hjemmesiden, Windows' stemmeskrivning i programmet. Både »syv, fjorten …« og »en gange syv er syv« forstås.
+
 - **Mit værelse med temaer og kæledyr** (9. dec. 2026, prototype 4): 5 temaer med hver deres ræv, ca. 55 ting, hund, kat, kanin og akvarium, der går rundt, spiser og sover; ting på væggen kan flyttes – også til sidevæggen – uden at overlappe; lyd, der kan slås fra. Det gamle værelse er erstattet, og alle børn har fået guldet tilbage for deres gamle ting.
 
 - **Første udrulning til Azure** (30. nov. 2026): hjemmesiden kører på Azure Container Apps i et delt miljø (kun ét pr. region pr. abonnement), ca. 0 kr./md.

@@ -134,6 +134,24 @@ public class TypingResult
     public DateTime At { get; set; } = DateTime.UtcNow;
 }
 
+/// <summary>A table filled in right under Tabeller → "Øv en tabel" (Core.Progress.TablePractice).</summary>
+public class TableResult
+{
+    public int Id { get; set; }
+    public int ProfileId { get; set; }
+    /// <summary>Which table: 2–12.</summary>
+    public int Table { get; set; }
+    /// <summary>At least one answer was said into the microphone.</summary>
+    public bool Spoken { get; set; }
+    public int Seconds { get; set; }
+    /// <summary>How many tables in a row this one was (1 = a new run).</summary>
+    public int InARow { get; set; }
+    public int XpAwarded { get; set; }
+    /// <summary>Bonus gold for tables in a row (0 when there was none).</summary>
+    public int GoldBonus { get; set; }
+    public DateTime At { get; set; } = DateTime.UtcNow;
+}
+
 /// <summary>A theme or a thing bought for "Mit værelse" (gold only – never real money).</summary>
 public class RoomPurchase
 {

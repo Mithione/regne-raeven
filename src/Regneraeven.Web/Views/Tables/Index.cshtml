@@ -1,3 +1,5 @@
+@model TablesModel
+@using Regneraeven.Core.Progress
 @{
     ViewData["Title"] = "Tabeller";
     ViewData["Nav"] = "tabeller";
@@ -45,20 +47,28 @@
     </div>
 </section>
 
-<section class="card hidden" data-panel="oev">
+<section class="card hidden" data-panel="oev" data-practice>
     <div class="row">
         <span class="field" style="font-weight:700">Vælg tabel:</span>
         <div class="chips" id="practice-pick">
-            @for (var n = 2; n <= 12; n++) { <button type="button" class="chip" data-n="@n" style="cursor:pointer">@n-tabellen</button> }
+            @for (var n = TablePractice.First; n <= TablePractice.Last; n++) { <button type="button" class="chip" data-n="@n" style="cursor:pointer">@n-tabellen</button> }
         </div>
     </div>
+    <div class="run-strip mt" data-run></div>
     <div id="practice" class="mt hidden">
-        <p class="muted">Udfyld tabellen. Feltet bliver grønt, når det er rigtigt.</p>
+        <p class="muted" data-practice-help>Skriv svarene – eller tryk på 🎤 og sig dem højt. Feltet bliver grønt, når det er rigtigt.</p>
         <div id="practice-rows" class="table-list"></div>
         <div class="row mt">
+            <button type="button" class="btn small mic-btn hidden" data-mic>🎤 Sig svarene</button>
             <button type="button" class="btn secondary small" id="practice-shuffle">🔀 Bland rækkefølgen</button>
             <span id="practice-score" class="badge orange"></span>
         </div>
+        <div class="mic-status hidden" data-mic-status></div>
+        <label class="mic-heard hidden" data-heard-box>
+            <span class="small muted">Det, Windows skriver, når du taler:</span>
+            <textarea rows="2" data-heard spellcheck="false" autocomplete="off"></textarea>
+        </label>
+        <div data-practice-result></div>
     </div>
 </section>
 
@@ -122,5 +132,19 @@
 </section>
 
 @section Scripts {
-<script>rr.tables();</script>
+@{
+    var data = new
+    {
+        inARow = Model.InARow,
+        xpTablesToday = Model.XpTablesToday,
+        bonusesToday = Model.BonusesToday,
+        xp = TablePractice.Xp,
+        xpTablesPerDay = TablePractice.XpTablesPerDay,
+        breakMinutes = (int)TablePractice.MaxBreak.TotalMinutes,
+        bonuses = TablePractice.Bonuses.Select(b => new { inARow = b.InARow, gold = b.Gold }),
+    };
+}
+<script type="application/json" data-tables-data>@Html.Raw(System.Text.Json.JsonSerializer.Serialize(data))</script>
+<script src="@Ui.Assets/js/tables.js?v=1"></script>
+<script>rr.tables(); rrTables.practice(document.querySelector('[data-practice]'));</script>
 }

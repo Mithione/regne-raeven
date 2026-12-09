@@ -434,14 +434,19 @@
     if (text.value.trim()) run();
   }
 
-  // ------------------------------------------------------------------ tables page
+  // ------------------------------------------------------------------ tables page (practising one is in tables.js)
   function tables() {
     const tabs = document.querySelector('[data-tabs]');
-    tabs?.addEventListener('click', e => {
-      const b = e.target.closest('button[data-tab]'); if (!b) return;
+    const open = b => {
       tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
       document.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.tab));
+    };
+    tabs?.addEventListener('click', e => {
+      const b = e.target.closest('button[data-tab]'); if (b) open(b);
     });
+    // /tabeller#oev opens a tab straight away.
+    const fromLink = tabs && [...tabs.querySelectorAll('button[data-tab]')].find(b => '#' + b.dataset.tab === location.hash);
+    if (fromLink) open(fromLink);
 
     // Times table: highlight row/column, hide 11–12 by default.
     const table = document.getElementById('times');
@@ -458,46 +463,6 @@
       });
     });
     table?.addEventListener('mouseleave', () => table.querySelectorAll('td').forEach(x => x.classList.remove('hl', 'hit')));
-
-    // Practice one table.
-    const pick = document.getElementById('practice-pick');
-    const wrap = document.getElementById('practice');
-    const rows = document.getElementById('practice-rows');
-    const score = document.getElementById('practice-score');
-    let current = 0;
-    function render(n, shuffle) {
-      current = n;
-      let order = Array.from({ length: 10 }, (_, i) => i + 1);
-      if (shuffle) order = order.sort(() => Math.random() - .5);
-      rows.innerHTML = order.map(i =>
-        `<label class="row" style="gap:6px">${i} · ${n} = <input type="text" inputmode="numeric" data-ans="${i * n}" style="width:70px;padding:6px;text-align:center"></label>`).join('');
-      wrap.classList.remove('hidden');
-      update();
-      rows.querySelector('input')?.focus();
-    }
-    function update() {
-      const inputs = [...rows.querySelectorAll('input')];
-      const ok = inputs.filter(i => i.value.trim() === i.dataset.ans).length;
-      score.textContent = ok === inputs.length ? `🎉 Alle ${ok} rigtige!` : `${ok} af ${inputs.length} rigtige`;
-      if (ok === inputs.length && inputs.length) confetti();
-    }
-    rows?.addEventListener('input', e => {
-      const i = e.target;
-      const v = i.value.trim();
-      i.style.background = !v ? '' : v === i.dataset.ans ? 'var(--green-soft)' : (i.dataset.ans.startsWith(v) ? '' : 'var(--red-soft)');
-      update();
-      if (v === i.dataset.ans) {
-        const all = [...rows.querySelectorAll('input')];
-        const next = all.slice(all.indexOf(i) + 1).find(x => x.value.trim() !== x.dataset.ans);
-        next?.focus();
-      }
-    });
-    pick?.addEventListener('click', e => {
-      const b = e.target.closest('button[data-n]'); if (!b) return;
-      pick.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-      render(+b.dataset.n, false);
-    });
-    document.getElementById('practice-shuffle')?.addEventListener('click', () => current && render(current, true));
   }
 
   window.rr = { post, esc, calculator, gameTask, problemForm, tables, confetti, levelUpDialog, streakDialog, updateSidebar };

@@ -271,6 +271,43 @@ namespace Regneraeven.Web.Data.Migrations
                     b.ToTable("Problems");
                 });
 
+            modelBuilder.Entity("Regneraeven.Web.Data.TableResult", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("GoldBonus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("InARow")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ProfileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Seconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Spoken")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Table")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("XpAwarded")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "At");
+
+                    b.ToTable("TableResults");
+                });
+
             modelBuilder.Entity("Regneraeven.Web.Data.TypingResult", b =>
                 {
                     b.Property<int>("Id")
@@ -373,6 +410,15 @@ namespace Regneraeven.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Regneraeven.Web.Data.TableResult", b =>
+                {
+                    b.HasOne("Regneraeven.Web.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Regneraeven.Web.Data.TypingResult", b =>

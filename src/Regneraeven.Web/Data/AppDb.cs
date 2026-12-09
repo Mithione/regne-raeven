@@ -12,6 +12,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<XpEvent> XpEvents => Set<XpEvent>();
     public DbSet<TypingResult> TypingResults => Set<TypingResult>();
     public DbSet<RoomPurchase> RoomPurchases => Set<RoomPurchase>();
+    public DbSet<TableResult> TableResults => Set<TableResult>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -71,6 +72,12 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(t => t.LessonId).HasMaxLength(24);
             e.HasIndex(t => new { t.ProfileId, t.LessonId });
+            e.HasOne<Profile>().WithMany().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<TableResult>(e =>
+        {
+            e.HasIndex(t => new { t.ProfileId, t.At });
             e.HasOne<Profile>().WithMany().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 
