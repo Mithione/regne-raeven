@@ -113,6 +113,16 @@ public sealed partial class Browser(HttpClient http, CookieContainer cookies)
         return await ReadAsync(await http.PostAsync(url, new FormUrlEncodedContent(form)));
     }
 
+    /// <summary>Like the pages' own fetch() calls: the anti-forgery token in a header, and JSON back.</summary>
+    public async Task<Page> FetchAsync(string url, HttpContent content)
+    {
+        var page = await GetAsync(TokenPage);
+        using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
+        request.Headers.Add("RequestVerificationToken", TokenRegex().Match(page.Html).Groups[1].Value);
+        request.Headers.Accept.ParseAdd("application/json");
+        return await ReadAsync(await http.SendAsync(request));
+    }
+
     /// <summary>On /konto/sikkerhed: scan the "QR code" (read the key), confirm a code, read the recovery codes.</summary>
     public async Task<(string Key, string[] RecoveryCodes)> SetUpAuthenticatorAsync()
     {

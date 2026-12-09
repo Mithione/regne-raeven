@@ -147,7 +147,7 @@ namespace Regneraeven.Web.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Room")
-                        .HasMaxLength(1000)
+                        .HasMaxLength(8000)
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("ShownTitleLevel")

@@ -4,7 +4,7 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 
 ## Nye ideer
 
-- **Mere til værelset:** flere ting pr. kategori, sæsonting (jul, halloween), små pyntegenstande der kan stilles på hylder og borde, flere af samme ting, vise sit værelse til søskende-profilerne.
+- **Mere til værelset:** flere temaer, ting og dyr, sæsonting (jul, halloween), små pyntegenstande der kan stilles på hylder og borde, flere af samme ting, vise sit værelse til søskende-profilerne.
 - **Mere 10-finger:** en daglig skriveopgave ved siden af dagens regneopgaver, egne titler/unlocks for skrivning (fx »Lynpote«), to tegnede hænder der viser fingeren.
 
 ## Planlagt
@@ -24,6 +24,8 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 - Billede af opgaven fra bogen gemt sammen med en gemt opgave.
 
 ## Lavet
+
+- **Mit værelse med temaer og kæledyr** (9. dec. 2026, prototype 4): 5 temaer med hver deres ræv, ca. 55 ting, hund, kat, kanin og akvarium, der går rundt, spiser og sover; ting på væggen kan flyttes – også til sidevæggen – uden at overlappe; lyd, der kan slås fra. Det gamle værelse er erstattet, og alle børn har fået guldet tilbage for deres gamle ting.
 
 - **Første udrulning til Azure** (30. nov. 2026): hjemmesiden kører på Azure Container Apps i et delt miljø (kun ét pr. region pr. abonnement), ca. 0 kr./md.
 

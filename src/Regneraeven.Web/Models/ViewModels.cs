@@ -43,4 +43,6 @@ public sealed record TypingIndexModel(Dictionary<string, int> BestStars, Diction
 
 public sealed record TypingLessonModel(Regneraeven.Core.Typing.TypingLesson Lesson, string Text, int BestStars);
 
-public sealed record RoomModel(Profile Profile, int Level, HashSet<string> Bought, Regneraeven.Core.Room.RoomLayout Layout);
+/// <param name="Owned">Theme and thing ids the child owns (free ones and the foxes of owned themes included).</param>
+/// <param name="Refund">Gold given back for the old room's things – shown once (0 = nothing to say).</param>
+public sealed record RoomModel(Profile Profile, List<string> Owned, Regneraeven.Core.Room.RoomState State, int Refund);

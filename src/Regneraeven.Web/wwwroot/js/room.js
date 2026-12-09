@@ -1,158 +1,182 @@
-// Regneræven – "Mit værelse": move, flip, tilt and layer things; saves automatically.
+// Regneræven – "Mit værelse": themes, the box and the shop around the room engine (js/room/engine.js).
+// The engine draws the room and lets the child move, flip, turn and box things; this file buys things and saves the room.
 (function () {
   'use strict';
 
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
   function init(root) {
-    if (!root) return;
-    const svg = root.querySelector('svg.room-svg');
-    const layer = svg.querySelector('.room-items');
+    const V = window.Vaerelse;
+    if (!root || !V) return;
+    const data = JSON.parse(root.querySelector('[data-room-data]').textContent);
     const token = document.querySelector('meta[name="rr-token"]')?.content || '';
-    const nameEl = root.querySelector('[data-selected-name]');
-    const hintEl = root.querySelector('[data-hint]');
-    const savedEl = root.querySelector('[data-saved]');
-    const tools = [...root.querySelectorAll('[data-act]')];
-    let selected = null;
+    const $ = s => root.querySelector(s);
+    const stage = $('[data-stage]'), themesEl = $('[data-themes]'), tabsEl = $('[data-tabs]'), gridEl = $('[data-grid]');
+    const toastEl = $('[data-toast]'), savedEl = $('[data-saved]'), nightBtn = $('[data-night]'), soundBtn = $('[data-sound]');
+    const owned = new Set(data.owned);
+    const price = id => data.prices[id] ?? 0;
+    const thumbs = {}, thumb = id => thumbs[id] || (thumbs[id] = V.thumb(id));
+    let gold = data.gold, muted = !!data.state.muted, busy = false, room = null;
 
-    const num = (g, k) => parseFloat(g.dataset[k]) || 0;
-    const items = () => [...layer.querySelectorAll('.ri')];
-
-    function apply(g) {
-      const x = num(g, 'x'), y = num(g, 'y'), r = num(g, 'r'), w = num(g, 'w'), h = num(g, 'h');
-      const f = g.dataset.f === '1' ? -1 : 1;
-      g.setAttribute('transform', `translate(${x} ${y}) rotate(${r}) scale(${f} 1) translate(${-w / 2} ${-h})`);
+    let toastTimer = 0;
+    function toast(msg, bad) {
+      toastEl.textContent = msg;
+      toastEl.classList.toggle('bad', !!bad);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastEl.textContent = ''; }, 4500);
     }
 
-    function point(evt) {
-      const pt = svg.createSVGPoint();
-      pt.x = evt.clientX; pt.y = evt.clientY;
-      return pt.matrixTransform(svg.getScreenCTM().inverse());
-    }
-
-    function select(g) {
-      items().forEach(i => i.classList.toggle('selected', i === g));
-      selected = g;
-      tools.forEach(t => t.disabled = !g || (t.dataset.act === 'box' && g.dataset.id === 'fox'));
-      hintEl.classList.toggle('hidden', !!g);
-      nameEl.classList.toggle('hidden', !g);
-      nameEl.textContent = g ? g.dataset.name : '';
-    }
-
-    // Keep the drawing order (DOM order) in line with the layers.
-    function sortLayers() {
-      items().sort((a, b) => num(a, 'z') - num(b, 'z')).forEach(g => layer.appendChild(g));
-    }
-
-    let saveTimer = null;
+    // ---------- saving: a moment after the last change ----------
+    let saveTimer = 0;
     function save() {
       clearTimeout(saveTimer);
       savedEl.textContent = 'Gemmer …';
       saveTimer = setTimeout(async () => {
-        const body = {
-          v: 2, wall: '', bedding: '',
-          items: items().map(g => ({ id: g.dataset.id, x: num(g, 'x'), y: num(g, 'y'), f: g.dataset.f === '1', r: num(g, 'r'), z: Math.round(num(g, 'z')) })),
-        };
         try {
           const res = await fetch('/vaerelse/indret', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'RequestVerificationToken': token },
-            body: JSON.stringify(body),
+            body: JSON.stringify({ v: 3, ...room.getState(), muted }),
           });
           savedEl.textContent = res.ok ? 'Gemt ✓' : 'Kunne ikke gemme';
-        } catch { savedEl.textContent = 'Kunne ikke gemme'; }
-      }, 350);
+        } catch (e) {
+          savedEl.textContent = 'Kunne ikke gemme';
+        }
+      }, 700);
     }
 
-    // ---- dragging (mouse, pen and touch)
-    let drag = null;
-    svg.addEventListener('pointerdown', e => {
-      const g = e.target.closest('.ri');
-      if (!g) {
-        if (e.target.closest('[data-window]')) { svg.classList.toggle('night'); return; }
-        select(null);
-        return;
-      }
-      e.preventDefault();
-      select(g);
-      const p = point(e);
-      drag = { g, dx: p.x - num(g, 'x'), dy: p.y - num(g, 'y'), moved: false, id: e.pointerId };
-      svg.setPointerCapture(e.pointerId);
-      g.classList.add('dragging');
+    room = V.create(stage, {
+      state: data.state,
+      muted,
+      onChange() { save(); render(); },
+      onBox() { render(); },
+      onNight(n) { nightBtn.textContent = n ? '☀️ Dag' : '🌙 Nat'; },
+      onMessage(m) { toast(m, true); },
     });
-    svg.addEventListener('pointermove', e => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const p = point(e);
-      const x = Math.max(0, Math.min(800, p.x - drag.dx));
-      const y = Math.max(20, Math.min(500, p.y - drag.dy));
-      if (Math.abs(x - num(drag.g, 'x')) + Math.abs(y - num(drag.g, 'y')) > 0.5) drag.moved = true;
-      drag.g.dataset.x = x.toFixed(1);
-      drag.g.dataset.y = y.toFixed(1);
-      apply(drag.g);
-    });
-    const endDrag = e => {
-      if (!drag || e.pointerId !== drag.id) return;
-      drag.g.classList.remove('dragging');
-      if (drag.moved) save();
-      drag = null;
-    };
-    svg.addEventListener('pointerup', endDrag);
-    svg.addEventListener('pointercancel', endDrag);
 
-    // ---- toolbar
-    function act(what) {
-      const g = selected;
-      if (!g) return;
-      const zs = items().map(i => num(i, 'z'));
-      switch (what) {
-        case 'left': g.dataset.r = Math.max(-180, num(g, 'r') - 15); break;
-        case 'right': g.dataset.r = Math.min(180, num(g, 'r') + 15); break;
-        case 'straight': g.dataset.r = 0; break;
-        case 'flip': g.dataset.f = g.dataset.f === '1' ? '0' : '1'; break;
-        case 'front': g.dataset.z = Math.max(...zs) + 1; sortLayers(); break;
-        case 'back': g.dataset.z = Math.min(...zs) - 1; sortLayers(); break;
-        case 'box':
-          if (g.dataset.id === 'fox') return;
-          g.remove();
-          select(null);
-          save();
-          // Show it in the box without reloading; "Sæt ind" puts it back.
-          addToBox(g.dataset.id, g.dataset.name);
-          return;
+    // ---------- buying ----------
+    function showGold() {
+      root.querySelectorAll('[data-room-gold]').forEach(e => { e.textContent = `🪙 ${gold} guld`; });
+      document.querySelectorAll('.side-profile [data-gold]').forEach(e => { e.textContent = `🪙 ${gold}`; });
+    }
+
+    async function buy(id) {
+      if (busy) return false;
+      busy = true;
+      try {
+        const res = await fetch('/vaerelse/koeb', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', 'RequestVerificationToken': token },
+          body: new URLSearchParams({ id }),
+        });
+        const r = await res.json().catch(() => ({}));
+        if (!res.ok) { toast(r.error || 'Det gik ikke. Prøv igen.', true); return false; }
+        gold = r.gold;
+        r.owned.forEach(x => owned.add(x));
+        showGold();
+        toast(r.message);
+        return true;
+      } catch (e) {
+        toast('Det gik ikke. Prøv igen.', true);
+        return false;
+      } finally {
+        busy = false;
       }
-      apply(g);
+    }
+
+    // ---------- putting things in the room ----------
+    function put(id) {
+      if (!room.place(id)) { toast('Der er ikke plads på væggen. Flyt noget, eller læg det i kassen først.', true); return; }
+      stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    /** The theme with the child's own things from it at their usual places. Animals and their things stay. */
+    function furnish(id) {
+      const st = room.getState(), t = V.themes[id];
+      const keep = st.items.filter(i => { const d = V.items[i.id]; return d && (d.pet || d.forPet); });
+      const things = t.items.filter(d => owned.has(d.id) && d.start && !d.fox).map(d => ({ id: d.id }));
+      const fox = t.items.find(d => d.fox && owned.has(d.id));
+      room.setState({ ...st, theme: id, items: [...keep, ...things, ...(fox ? [{ id: fox.id }] : [])] });
       save();
-    }
-    tools.forEach(t => t.addEventListener('click', () => act(t.dataset.act)));
-
-    function addToBox(id, name) {
-      const box = document.querySelector('[data-box]');
-      box.querySelector('[data-box-empty]')?.remove();
-      const f = document.createElement('form');
-      f.method = 'post'; f.action = '/vaerelse/placer'; f.className = 'box-item';
-      f.innerHTML = `<input type="hidden" name="id" value="${id}"><input type="hidden" name="__RequestVerificationToken" value="${token}">` +
-        `<button type="submit"><span class="thumb">📦</span><span></span><span class="small muted">Sæt ind</span></button>`;
-      f.querySelector('button span:nth-child(2)').textContent = name;
-      box.appendChild(f);
+      render();
+      stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    // ---- keyboard: arrows move, R/E rotate, F flips, Delete puts in the box
-    document.addEventListener('keydown', e => {
-      if (!selected || e.target.closest('input, textarea')) return;
-      const step = e.shiftKey ? 20 : 5;
-      const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-      if (moves[e.key]) {
-        e.preventDefault();
-        selected.dataset.x = Math.max(0, Math.min(800, num(selected, 'x') + moves[e.key][0]));
-        selected.dataset.y = Math.max(20, Math.min(500, num(selected, 'y') + moves[e.key][1]));
-        apply(selected);
-        save();
-      } else if (e.key === 'r') act('right');
-      else if (e.key === 'e') act('left');
-      else if (e.key === 'f') act('flip');
-      else if (e.key === 'Delete') act('box');
-      else if (e.key === 'Escape') select(null);
+    // ---------- themes ----------
+    const dots = colors => `<span class="dots">${colors.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span>`;
+    const priceTag = p => `<span class="price">🪙 ${p}</span><span class="small muted">Mangler ${p - gold} guld</span>`;
+
+    function renderThemes() {
+      const cur = room.theme;
+      themesEl.innerHTML = V.order.map(id => {
+        const t = V.themes[id], own = owned.has(id), p = price(id);
+        const main = id === cur ? '<span class="badge green">✓ I brug</span>'
+          : own ? `<button type="button" class="btn secondary small" data-use="${id}">Brug temaet</button>`
+          : gold >= p ? `<button type="button" class="btn small" data-buy="${id}">Køb for 🪙 ${p}</button>`
+          : priceTag(p);
+        const more = own ? `<button type="button" class="link-btn" data-furnish="${id}">Stil temaets ting frem</button>` : '';
+        return `<div class="room-theme${id === cur ? ' on' : ''}">${dots(t.colors)}<b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="foot">${main}${more}</div></div>`;
+      }).join('');
+    }
+
+    // ---------- the box and the shop ----------
+    const groups = () => [
+      { id: 'box', name: '📦 Kassen' },
+      ...V.order.map(id => ({ id, name: V.themes[id].name })),
+      ...V.packOrder.map(id => ({ id, name: '🐾 ' + V.packs[id].name })),
+    ];
+    const inBox = () => { const placed = new Set(room.placedIds()); return Object.values(V.items).filter(d => owned.has(d.id) && !placed.has(d.id)); };
+    let tab = inBox().length ? 'box' : room.theme;
+
+    function renderTabs() {
+      tabsEl.innerHTML = groups().map(g => `<button type="button" data-tab="${g.id}" class="${g.id === tab ? 'on' : ''}">${esc(g.name)}</button>`).join('');
+    }
+
+    function card(d, placed) {
+      const own = owned.has(d.id), p = price(d.id), here = placed.has(d.id);
+      const action = here ? '<span class="badge green">✓ I værelset</span>'
+        : own ? `<button type="button" class="btn secondary small" data-put="${d.id}">Sæt ind</button>`
+        : d.fox ? '<span class="small muted">Følger med temaet</span>'
+        : gold >= p ? `<button type="button" class="btn small" data-buy="${d.id}">Køb for 🪙 ${p}</button>`
+        : priceTag(p);
+      const cls = here ? ' in-use' : !own && !d.fox && gold < p ? ' locked-s' : '';
+      return `<div class="shop-item${cls}"><div class="thumb">${thumb(d.id)}</div><b>${esc(d.name)}</b>${action}</div>`;
+    }
+
+    function renderGrid() {
+      const placed = new Set(room.placedIds());
+      const list = tab === 'box' ? inBox() : (V.themes[tab] || V.packs[tab] || { items: [] }).items;
+      gridEl.innerHTML = list.length ? list.map(d => card(d, placed)).join('')
+        : '<p class="muted">Kassen er tom. Køb ting under temaerne, eller læg noget fra værelset i kassen.</p>';
+    }
+
+    function render() { renderThemes(); renderTabs(); renderGrid(); }
+
+    root.addEventListener('click', async e => {
+      const b = e.target.closest('[data-tab],[data-use],[data-furnish],[data-put],[data-buy]');
+      if (!b || b.disabled) return;
+      const d = b.dataset;
+      if (d.tab) { tab = d.tab; renderTabs(); renderGrid(); }
+      else if (d.use) { if (d.use !== room.theme) room.setTheme(d.use); }
+      else if (d.furnish) furnish(d.furnish);
+      else if (d.put) put(d.put);
+      else if (d.buy) {
+        b.disabled = true;
+        if (await buy(d.buy)) { if (V.themes[d.buy]) room.setTheme(d.buy); else put(d.buy); }
+        render();
+      }
     });
 
-    select(null);
+    // ---------- night and sound ----------
+    function showSound() {
+      soundBtn.textContent = muted ? '🔇 Lyd fra' : '🔊 Lyd til';
+      soundBtn.setAttribute('aria-pressed', String(!muted));
+    }
+    nightBtn.addEventListener('click', () => room.setNight(!room.night));
+    soundBtn.addEventListener('click', () => { muted = !muted; room.setMuted(muted); showSound(); save(); });
+
+    showSound();
+    render();
   }
 
   window.rrRoom = { init };

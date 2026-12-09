@@ -1,140 +1,173 @@
-using System.Text.Json;
-
 namespace Regneraeven.Core.Room;
 
-/// <summary>Where a thing goes in the room. Stored as text in the room layout – don't rename.</summary>
-public enum RoomSlot { Wall, Bed, Bedding, Desk, Light, Poster, Shelf, Plant, Rug }
+/// <summary>What kind of thing it is. The drawings and how things behave live in wwwroot/js/room (the room engine).</summary>
+public enum RoomItemKind
+{
+    /// <summary>Stands on the floor (furniture, plants, rugs).</summary>
+    Floor,
+    /// <summary>Hangs on the back wall or the side wall.</summary>
+    Wall,
+    /// <summary>The theme's fox. Comes with the theme – one fox in the room at a time.</summary>
+    Fox,
+    /// <summary>An animal that walks around, eats and sleeps.</summary>
+    Pet,
+    /// <summary>A bed, bowl, toy or climbing tree for an animal.</summary>
+    PetGear,
+}
 
-/// <param name="Price">Gold. 0 = free (the starting furniture).</param>
-/// <param name="Level">Level needed before it can be bought (1 = from the start).</param>
-public sealed record RoomItem(string Id, RoomSlot Slot, string Name, int Price, int Level, string Description)
+/// <summary>A room style: walls, floor, window – and its fox. Bought once, then it can be switched to at any time.</summary>
+public sealed record RoomTheme(string Id, string Name, int Price, string Description)
+{
+    public bool IsFree => Price == 0;
+}
+
+/// <param name="Group">The theme the thing belongs to, or <see cref="RoomCatalog.PetsGroup"/>.</param>
+public sealed record RoomItem(string Id, string Name, int Price, string Group, RoomItemKind Kind)
 {
     public bool IsFree => Price == 0;
 }
 
 /// <summary>
-/// Gold (guld) and the fox room. Gold is earned together with XP and spent in the shop – XP is never spent.
-/// Only gold from tasks, never real money.
+/// Gold (guld) and "Mit værelse". Gold is earned together with XP and spent on themes, things and animals – XP is never
+/// spent. Only gold from tasks, never real money. Ids are stored in RoomPurchases and in the saved room: don't rename.
+/// Names and prices must match the room engine's files (a test checks it).
 /// </summary>
 public static class RoomCatalog
 {
     /// <summary>Gold for an XP award: 1 gold per 4 XP, rounded up (0 XP = 0 gold).</summary>
     public static int GoldFor(int xp) => xp <= 0 ? 0 : (xp + 3) / 4;
 
-    public static readonly IReadOnlyList<(RoomSlot Slot, string Name, string Icon, bool Optional)> Slots =
+    /// <summary>The free theme every child starts with.</summary>
+    public const string StarterTheme = "legende";
+
+    /// <summary>The group of animals and their things (not a theme).</summary>
+    public const string PetsGroup = "pets";
+
+    public static readonly IReadOnlyList<RoomTheme> Themes =
     [
-        (RoomSlot.Wall, "Vægge og tapet", "🎨", false),
-        (RoomSlot.Bed, "Senge", "🛏️", false),
-        (RoomSlot.Bedding, "Puder og sengetøj", "🧸", false),
-        (RoomSlot.Desk, "Skriveborde", "🪑", false),
-        (RoomSlot.Light, "Lamper og lys", "💡", true),
-        (RoomSlot.Poster, "Plakater", "🖼️", true),
-        (RoomSlot.Shelf, "Reoler og legetøj", "📚", true),
-        (RoomSlot.Plant, "Planter", "🪴", true),
-        (RoomSlot.Rug, "Tæpper", "🟠", true),
+        new("legende", "Legende", 0, "Runde former og glade farver."),
+        new("nordisk", "Nordisk", 150, "Lyst træ, salvie og hyggelys en vinteraften."),
+        new("scifi", "Sci-fi", 200, "Rumstation med raketseng, robot og udsigt til rummet."),
+        new("sport", "Sport", 200, "Banegulv, mål, basketkurv og udsigt til stadion."),
+        new("girlie", "Lyserød drøm", 200, "Lyserøde vægge, himmelseng, makeupbord og masser af hjerter."),
     ];
+
+    private static RoomItem Floor(string group, string id, string name, int price) => new(id, name, price, group, RoomItemKind.Floor);
+    private static RoomItem Wall(string group, string id, string name, int price) => new(id, name, price, group, RoomItemKind.Wall);
+    private static RoomItem Fox(string group, string id, string name) => new(id, name, 0, group, RoomItemKind.Fox);
 
     public static readonly IReadOnlyList<RoomItem> Items =
     [
-        // Walls
-        new("hvid", RoomSlot.Wall, "Hvid væg", 0, 1, "Lys og rolig."),
-        new("mint", RoomSlot.Wall, "Mintgrøn", 40, 1, "Frisk mintgrøn maling."),
-        new("himmel", RoomSlot.Wall, "Himmelblå", 40, 1, "Blå som en sommerhimmel."),
-        new("rosa", RoomSlot.Wall, "Lyserød", 40, 1, "Blød lyserød maling."),
-        new("stjerner", RoomSlot.Wall, "Stjernetapet", 120, 1, "Mørkeblå tapet med stjerner."),
-        new("taltapet", RoomSlot.Wall, "Taltapet", 150, 5, "Tapet med tal og regnetegn."),
-        new("striber", RoomSlot.Wall, "Regnbuestriber", 200, 10, "Glade striber i alle farver."),
-        new("guldtapet", RoomSlot.Wall, "Guldtapet", 400, 50, "Kun for Guldræve."),
+        // Legende (the starting room: the rug, the bed and the fox are free)
+        Floor("legende", "lg-rug", "Rundt tæppe", 0),
+        Floor("legende", "lg-lamp", "Gulvlampe", 35),
+        Floor("legende", "lg-bed", "Seng", 0),
+        Floor("legende", "lg-dresser", "Kommode", 45),
+        Floor("legende", "lg-plant", "Glad plante", 20),
+        Fox("legende", "lg-fox", "Ræven"),
+        Wall("legende", "lg-poster", "Plakat 1+2=3", 30),
+        Wall("legende", "lg-wallshelf", "Hylde med pokal", 45),
+        Wall("legende", "lg-starframe", "Stjernebillede", 25),
 
-        // Beds
-        new("simpel", RoomSlot.Bed, "Simpel seng", 0, 1, "En god seng at sove i."),
-        new("trae", RoomSlot.Bed, "Træseng", 80, 1, "Lun seng i lyst træ."),
-        new("koeje", RoomSlot.Bed, "Køjeseng", 250, 10, "To etager – plads til en ven."),
-        new("himmelseng", RoomSlot.Bed, "Himmelseng", 350, 25, "Med stof hængende over."),
-        new("raket", RoomSlot.Bed, "Raketseng", 500, 40, "Klar til at sove blandt stjernerne."),
+        // Nordisk
+        Floor("nordisk", "nd-rug", "Berbertæppe", 35),
+        Floor("nordisk", "nd-tree", "Figentræ i kurv", 40),
+        Floor("nordisk", "nd-shelf", "Stigereol", 55),
+        Floor("nordisk", "nd-desk", "Skrivebord med laptop", 70),
+        Floor("nordisk", "nd-bed", "Egetræsseng", 70),
+        Floor("nordisk", "nd-chair", "Stol med fåreskind", 35),
+        Floor("nordisk", "nd-beanbag", "Sækkestol i fløjl", 40),
+        Fox("nordisk", "nd-fox", "Teenage-ræven"),
+        Wall("nordisk", "nd-poster", "Bjergplakat", 35),
+        Wall("nordisk", "nd-leafframe", "Bladtegning", 20),
+        Wall("nordisk", "nd-pegboard", "Pegboard", 40),
 
-        // Bedding
-        new("hvidt", RoomSlot.Bedding, "Hvidt sengetøj", 0, 1, "Rent og hvidt."),
-        new("stribet", RoomSlot.Bedding, "Stribet sengetøj", 40, 1, "Blå og hvide striber."),
-        new("stjernetoej", RoomSlot.Bedding, "Stjernesengetøj", 80, 1, "Små gule stjerner."),
-        new("raevetoej", RoomSlot.Bedding, "Rævesengetøj", 120, 5, "Orange med en ræv på puden."),
-        new("regnbuetoej", RoomSlot.Bedding, "Regnbuesengetøj", 150, 10, "Alle regnbuens farver."),
+        // Sci-fi
+        Floor("scifi", "sf-rug", "Planettæppe", 35),
+        Floor("scifi", "sf-lamp", "Lavalampe", 40),
+        Floor("scifi", "sf-bed", "Raketseng", 90),
+        Floor("scifi", "sf-desk", "Kommandopult", 80),
+        Floor("scifi", "sf-chair", "Kaptajnstol", 45),
+        Floor("scifi", "sf-robot", "Robotven", 50),
+        Floor("scifi", "sf-telescope", "Teleskop", 45),
+        Wall("scifi", "sf-rocketposter", "Raketplakat", 35),
+        Wall("scifi", "sf-solarmap", "Solsystem-kort", 40),
+        Fox("scifi", "sf-fox", "Rum-ræven"),
 
-        // Desks
-        new("lillebord", RoomSlot.Desk, "Lille bord", 0, 1, "Et lille bord og en stol."),
-        new("computer", RoomSlot.Desk, "Skrivebord med computer", 180, 5, "Perfekt til 10-finger-træning."),
-        new("gamer", RoomSlot.Desk, "Gamerbord", 350, 20, "Med farvede lys under bordpladen."),
-        new("guldbord", RoomSlot.Desk, "Guld-skrivebord", 600, 50, "Et skrivebord for en Guldræv."),
+        // Sport
+        Floor("sport", "sp-rug", "Fodboldbane-tæppe", 35),
+        Floor("sport", "sp-bed", "Fodboldseng", 70),
+        Floor("sport", "sp-balls", "Boldkurv", 40),
+        Floor("sport", "sp-goal", "Fodboldmål", 60),
+        Floor("sport", "sp-locker", "Omklædningsskab", 55),
+        Floor("sport", "sp-beanbag", "Fodbold-sækkestol", 40),
+        Wall("sport", "sp-hoop", "Basketkurv", 60),
+        Wall("sport", "sp-jersey", "Trøje i ramme", 40),
+        Wall("sport", "sp-score", "Resultattavle", 45),
+        Wall("sport", "sp-trophies", "Pokalhylde", 50),
+        Fox("sport", "sp-fox", "Sports-ræven"),
 
-        // Lights
-        new("loftslampe", RoomSlot.Light, "Loftslampe", 50, 1, "En hyggelig lampe."),
-        new("lyskaede", RoomSlot.Light, "Lyskæde", 90, 1, "Små lys over sengen."),
-        new("stjernelampe", RoomSlot.Light, "Stjernelampe", 120, 5, "En lysende stjerne på væggen."),
-        new("neon", RoomSlot.Light, "Neonskilt »1+1=2«", 220, 10, "Lysende regnestykke i neon."),
-        new("lysekrone", RoomSlot.Light, "Lysekrone", 450, 60, "Til Mesterræve."),
+        // Lyserød drøm
+        Floor("girlie", "gl-rug", "Hjertetæppe", 40),
+        Floor("girlie", "gl-lamp", "Frynselampe", 45),
+        Floor("girlie", "gl-bed", "Himmelseng", 90),
+        Floor("girlie", "gl-vanity", "Makeupbord", 80),
+        Floor("girlie", "gl-pouf", "Pelspuf", 30),
+        Floor("girlie", "gl-egg", "Hængestol", 70),
+        Floor("girlie", "gl-rack", "Tøjstativ", 55),
+        Floor("girlie", "gl-unicorn", "Enhjørning", 45),
+        Wall("girlie", "gl-neon", "Neonhjerte", 60),
+        Wall("girlie", "gl-butterfly", "Sommerfugle i ramme", 35),
+        Wall("girlie", "gl-cloud", "Skyhylde", 40),
+        Wall("girlie", "gl-dream", "Drømmefanger", 30),
+        Wall("girlie", "gl-garland", "Pomponkæde", 25),
+        Fox("girlie", "gl-fox", "Prinsesse-ræven"),
 
-        // Posters
-        new("raeveplakat", RoomSlot.Poster, "Ræveplakat", 40, 1, "En ræv i skoven."),
-        new("rumplakat", RoomSlot.Poster, "Rumplakat", 70, 1, "Planeter og en raket."),
-        new("piplakat", RoomSlot.Poster, "π-plakat", 90, 5, "π = 3,14159 …"),
-        new("tabelplakat", RoomSlot.Poster, "Gangetabel-plakat", 110, 5, "Så tabellerne altid er lige ved hånden."),
-
-        // Shelves
-        new("bogreol", RoomSlot.Shelf, "Bogreol", 60, 1, "En hylde med bøger."),
-        new("legetoej", RoomSlot.Shelf, "Legetøjshylde", 100, 1, "Bamse, bil og bold."),
-        new("pokaler", RoomSlot.Shelf, "Pokalhylde", 250, 30, "Pokaler til en Polarræv."),
-
-        // Plants
-        new("kaktus", RoomSlot.Plant, "Kaktus", 30, 1, "Kræver næsten ingen vand."),
-        new("monstera", RoomSlot.Plant, "Monstera", 70, 1, "Store grønne blade."),
-        new("solsikke", RoomSlot.Plant, "Solsikke", 90, 1, "Stor og gul."),
-        new("bonsai", RoomSlot.Plant, "Bonsaitræ", 160, 15, "Et lille træ i en skål."),
-
-        // Rugs
-        new("rundt", RoomSlot.Rug, "Rundt tæppe", 40, 1, "Blødt og blåt."),
-        new("stribettaeppe", RoomSlot.Rug, "Stribet tæppe", 60, 1, "Striber i varme farver."),
-        new("raevetaeppe", RoomSlot.Rug, "Rævetæppe", 120, 5, "Formet som et rævehoved."),
-        new("regnbuetaeppe", RoomSlot.Rug, "Regnbuetæppe", 180, 10, "En regnbue på gulvet."),
+        // Animals and their things
+        new("pet-dog", "Hund", 250, PetsGroup, RoomItemKind.Pet),
+        new("pet-cat", "Kat", 220, PetsGroup, RoomItemKind.Pet),
+        new("pet-rabbit", "Kanin", 180, PetsGroup, RoomItemKind.Pet),
+        new("pet-fish", "Akvarium med fisk", 160, PetsGroup, RoomItemKind.Pet),
+        new("eq-dogbed", "Hundekurv", 70, PetsGroup, RoomItemKind.PetGear),
+        new("eq-dogbowl", "Madskål til hund", 30, PetsGroup, RoomItemKind.PetGear),
+        new("eq-ball", "Hundebold", 20, PetsGroup, RoomItemKind.PetGear),
+        new("eq-catbed", "Kattekurv", 60, PetsGroup, RoomItemKind.PetGear),
+        new("eq-cattree", "Kradsetræ", 90, PetsGroup, RoomItemKind.PetGear),
+        new("eq-catbowl", "Madskål til kat", 30, PetsGroup, RoomItemKind.PetGear),
+        new("eq-hutch", "Kaninhus", 80, PetsGroup, RoomItemKind.PetGear),
+        new("eq-rabbitbowl", "Gulerodsskål", 25, PetsGroup, RoomItemKind.PetGear),
     ];
 
-    public static RoomItem? Find(string? id) => Items.FirstOrDefault(i => i.Id == id);
+    public static RoomTheme? FindTheme(string? id) => Themes.FirstOrDefault(t => t.Id == id);
 
-    public static IEnumerable<RoomItem> InSlot(RoomSlot slot) => Items.Where(i => i.Slot == slot);
+    public static RoomItem? FindItem(string? id) => Items.FirstOrDefault(i => i.Id == id);
 
-    /// <summary>The free starting item of a slot (null for optional slots, which start empty).</summary>
-    public static RoomItem? Default(RoomSlot slot) => Items.FirstOrDefault(i => i.Slot == slot && i.IsFree);
+    public static IEnumerable<RoomItem> InGroup(string group) => Items.Where(i => i.Group == group);
 
-    public static bool Owns(RoomItem item, IReadOnlyCollection<string> bought) => item.IsFree || bought.Contains(item.Id);
+    public static bool Owns(RoomTheme theme, IReadOnlyCollection<string> bought) => theme.IsFree || bought.Contains(theme.Id);
 
-    public enum BuyCheck { Ok, AlreadyOwned, NeedsLevel, NotEnoughGold }
+    /// <summary>A theme's fox is owned with the theme; everything else when it is free or bought.</summary>
+    public static bool Owns(RoomItem item, IReadOnlyCollection<string> bought) =>
+        item.Kind == RoomItemKind.Fox
+            ? FindTheme(item.Group) is { } theme && Owns(theme, bought)
+            : item.IsFree || bought.Contains(item.Id);
 
-    public static BuyCheck CanBuy(RoomItem item, int gold, int level, IReadOnlyCollection<string> bought) =>
-        Owns(item, bought) ? BuyCheck.AlreadyOwned
-        : level < item.Level ? BuyCheck.NeedsLevel
-        : gold < item.Price ? BuyCheck.NotEnoughGold
-        : BuyCheck.Ok;
+    /// <summary>Every theme and thing the child owns (including the free ones and the foxes of owned themes).</summary>
+    public static IEnumerable<string> Owned(IReadOnlyCollection<string> bought) =>
+        Themes.Where(t => Owns(t, bought)).Select(t => t.Id).Concat(Items.Where(i => Owns(i, bought)).Select(i => i.Id));
 
-    // ------------------------------------------------------------ layout (JSON on the profile)
+    public enum BuyCheck { Ok, Unknown, AlreadyOwned, ComesWithTheme, NotEnoughGold }
 
-    /// <summary>What stands in each slot: {"Wall":"mint","Bed":"trae"}. Missing required slots use the free default.</summary>
-    public static Dictionary<RoomSlot, string> ParseLayout(string? json)
+    /// <summary>Whether a theme or a thing (by id) can be bought, and its name and price.</summary>
+    public static (BuyCheck Check, string Name, int Price) CanBuy(string? id, int gold, IReadOnlyCollection<string> bought)
     {
-        if (string.IsNullOrWhiteSpace(json)) return [];
-        try
-        {
-            var raw = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? [];
-            var layout = new Dictionary<RoomSlot, string>();
-            foreach (var (k, v) in raw)
-                if (Enum.TryParse<RoomSlot>(k, out var slot) && Find(v) is { } item && item.Slot == slot) layout[slot] = v;
-            return layout;
-        }
-        catch (JsonException) { return []; }
+        if (FindTheme(id) is { } theme)
+            return (Owns(theme, bought) ? BuyCheck.AlreadyOwned : gold < theme.Price ? BuyCheck.NotEnoughGold : BuyCheck.Ok, theme.Name, theme.Price);
+        if (FindItem(id) is { } item)
+            return (item.Kind == RoomItemKind.Fox ? BuyCheck.ComesWithTheme
+                    : Owns(item, bought) ? BuyCheck.AlreadyOwned
+                    : gold < item.Price ? BuyCheck.NotEnoughGold
+                    : BuyCheck.Ok, item.Name, item.Price);
+        return (BuyCheck.Unknown, "", 0);
     }
-
-    public static string FormatLayout(Dictionary<RoomSlot, string> layout) =>
-        JsonSerializer.Serialize(layout.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value));
-
-    /// <summary>The item shown in a slot: the placed one if owned, else the default (or nothing for optional slots).</summary>
-    public static RoomItem? Shown(RoomSlot slot, IReadOnlyDictionary<RoomSlot, string> layout, IReadOnlyCollection<string> bought) =>
-        layout.TryGetValue(slot, out var id) && Find(id) is { } item && Owns(item, bought) ? item : Default(slot);
 }

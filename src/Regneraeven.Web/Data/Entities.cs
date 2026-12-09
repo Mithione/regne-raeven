@@ -23,7 +23,7 @@ public class Profile
     public int Xp { get; set; }
     /// <summary>Gold (guld) – earned with XP (1 per 4 XP) and spent in the room shop.</summary>
     public int Gold { get; set; }
-    /// <summary>What stands where in the fox room, as JSON: {"Wall":"mint","Bed":"trae"}.</summary>
+    /// <summary>"Mit værelse" as JSON: theme, day/night, sound and where each thing stands (Core.Room.RoomState).</summary>
     public string? Room { get; set; }
     public int Streak { get; set; }
     public DateOnly? LastDailyDone { get; set; }
@@ -134,12 +134,12 @@ public class TypingResult
     public DateTime At { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>A thing bought for the fox room (gold only – never real money).</summary>
+/// <summary>A theme or a thing bought for "Mit værelse" (gold only – never real money).</summary>
 public class RoomPurchase
 {
     public int Id { get; set; }
     public int ProfileId { get; set; }
-    /// <summary>Id from Core.Room.RoomCatalog (stable).</summary>
+    /// <summary>Theme or thing id from Core.Room.RoomCatalog (stable).</summary>
     public string ItemId { get; set; } = "";
     public int Price { get; set; }
     public DateTime At { get; set; } = DateTime.UtcNow;

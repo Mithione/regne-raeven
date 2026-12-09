@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Regneraeven.Core.Progress;
 using Regneraeven.Core.Room;
 using Regneraeven.Web.Data;
 using Regneraeven.Web.Models;
@@ -9,8 +8,8 @@ using Regneraeven.Web.Services;
 namespace Regneraeven.Web.Controllers;
 
 /// <summary>
-/// "Mit værelse": the fox room and the shop. Things can be moved, flipped, tilted and layered in the browser;
-/// the layout is saved here. Paid with gold from tasks – never real money.
+/// "Mit værelse": themes, things and animals. The room engine (wwwroot/js/room) draws the room and lets the child move,
+/// flip, turn and box things; the page saves the room here. Paid with gold from tasks – never real money.
 /// </summary>
 [Route("vaerelse")]
 public class RoomController(AppDb db, CurrentProfile current) : Controller
@@ -20,76 +19,48 @@ public class RoomController(AppDb db, CurrentProfile current) : Controller
     {
         var p = await current.RequireAsync();
         var bought = await BoughtAsync(p);
-        return View(new RoomModel(p, Leveling.FromXp(p.Xp).Level, bought, LayoutOf(p, bought)));
+        var stored = RoomStates.Parse(p.Room);
+        var state = RoomStates.Sanitize(stored, bought, RoomStates.Starter());
+        if (stored.Refund > 0)
+        {
+            // Shown once: the gold for the old room's things was given back when themes came.
+            p.Room = RoomStates.Format(state);
+            await db.SaveChangesAsync();
+        }
+        return View(new RoomModel(p, RoomCatalog.Owned(bought).ToList(), state, stored.Refund));
     }
 
+    /// <summary>Buys a theme or a thing (called by the page). The page puts it in the room afterwards.</summary>
     [HttpPost("koeb")]
     public async Task<IActionResult> Buy(string? id)
     {
         var p = await current.RequireAsync();
-        var item = RoomCatalog.Find(id) ?? throw new UserFacingException("Den ting findes ikke i butikken.");
         var bought = await BoughtAsync(p);
-        switch (RoomCatalog.CanBuy(item, p.Gold, Leveling.FromXp(p.Xp).Level, bought))
+        var (check, name, price) = RoomCatalog.CanBuy(id, p.Gold, bought);
+        switch (check)
         {
+            case RoomCatalog.BuyCheck.Unknown: throw new UserFacingException("Den ting findes ikke i butikken.");
             case RoomCatalog.BuyCheck.AlreadyOwned: throw new UserFacingException("Den har du allerede.");
-            case RoomCatalog.BuyCheck.NeedsLevel: throw new UserFacingException($"{item.Name} kan først købes på level {item.Level}.");
-            case RoomCatalog.BuyCheck.NotEnoughGold: throw new UserFacingException($"Du mangler {item.Price - p.Gold} guld. Løs flere opgaver! 🦊");
+            case RoomCatalog.BuyCheck.ComesWithTheme: throw new UserFacingException("Ræven følger med, når du køber temaet.");
+            case RoomCatalog.BuyCheck.NotEnoughGold: throw new UserFacingException($"Du mangler {price - p.Gold} guld. Løs flere opgaver! 🦊");
         }
-        p.Gold -= item.Price;
-        db.RoomPurchases.Add(new RoomPurchase { ProfileId = p.Id, ItemId = item.Id, Price = item.Price });
-        bought.Add(item.Id);
-        p.Room = RoomLayouts.Format(RoomLayouts.Add(LayoutOf(p, bought), item));
+        p.Gold -= price;
+        db.RoomPurchases.Add(new RoomPurchase { ProfileId = p.Id, ItemId = id!, Price = price });
+        bought.Add(id!);
         await db.SaveChangesAsync();
-        TempData["Info"] = RoomLayouts.IsPlaceable(item)
-            ? $"Du har købt {item.Name} for {item.Price} guld! Træk den hen, hvor den skal stå. 🎉"
-            : $"Du har købt {item.Name} for {item.Price} guld – den er taget i brug! 🎉";
-        return Redirect($"/vaerelse#{item.Slot}");
+        return Json(new { ok = true, gold = p.Gold, owned = RoomCatalog.Owned(bought), message = $"Du har købt {name} for {price} guld! 🎉" });
     }
 
-    /// <summary>Use a wallpaper/bedding you own, or put a thing from the storage box into the room.</summary>
-    [HttpPost("placer")]
-    public async Task<IActionResult> Use(string? id)
-    {
-        var p = await current.RequireAsync();
-        var item = RoomCatalog.Find(id) ?? throw new UserFacingException("Den ting findes ikke.");
-        var bought = await BoughtAsync(p);
-        if (!RoomCatalog.Owns(item, bought)) throw new UserFacingException("Den skal du købe først.");
-        p.Room = RoomLayouts.Format(RoomLayouts.Add(LayoutOf(p, bought), item));
-        await db.SaveChangesAsync();
-        return Redirect($"/vaerelse#{item.Slot}");
-    }
-
-    /// <summary>Put a thing in the storage box (you still own it).</summary>
-    [HttpPost("kasse")]
-    public async Task<IActionResult> Store(string? id)
-    {
-        var p = await current.RequireAsync();
-        var bought = await BoughtAsync(p);
-        var item = RoomCatalog.Find(id) ?? throw new UserFacingException("Den ting findes ikke.");
-        p.Room = RoomLayouts.Format(RoomLayouts.Store(LayoutOf(p, bought), item.Id));
-        await db.SaveChangesAsync();
-        return Redirect($"/vaerelse#{item.Slot}");
-    }
-
-    /// <summary>Saves the room after moving, flipping, tilting or layering things (called by the page while you play).</summary>
+    /// <summary>Saves the room after the child has changed something (called by the page while it plays).</summary>
     [HttpPost("indret")]
-    public async Task<IActionResult> Save([FromBody] RoomLayout? layout)
+    public async Task<IActionResult> Save([FromBody] RoomState? state)
     {
         var p = await current.RequireAsync();
         var bought = await BoughtAsync(p);
-        var clean = RoomLayouts.Sanitize(layout, bought, LayoutOf(p, bought));
-        // The page can only rearrange – wallpaper and bedding are changed through the shop.
-        var saved = LayoutOf(p, bought);
-        p.Room = RoomLayouts.Format(clean with { Wall = saved.Wall, Bedding = saved.Bedding });
+        var saved = RoomStates.Sanitize(RoomStates.Parse(p.Room), bought, RoomStates.Starter());
+        p.Room = RoomStates.Format(RoomStates.Sanitize(state, bought, saved));
         await db.SaveChangesAsync();
         return Json(new { ok = true });
-    }
-
-    /// <summary>The room as stored, cleaned (e.g. things that are no longer owned are left out).</summary>
-    private static RoomLayout LayoutOf(Profile p, IReadOnlyCollection<string> bought)
-    {
-        var parsed = RoomLayouts.Parse(p.Room);
-        return RoomLayouts.Sanitize(parsed, bought, RoomLayouts.Starter());
     }
 
     private async Task<HashSet<string>> BoughtAsync(Profile p) =>
