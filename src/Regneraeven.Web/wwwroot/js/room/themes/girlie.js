@@ -296,7 +296,7 @@
     ${[-86, -58, -30, 0, 30, 58, 86].map((x, i) => { const y = -12 + 34 * (1 - Math.pow(x / 100, 2)) * .5 + 6; return `<circle cx="${x}" cy="${y.toFixed(1)}" r="9" fill="${['#FF9DC4', '#FFFFFF', '#C9A7E8', '#FFE38A', '#A8E6CF', '#F7A8C7', '#FFFFFF'][i]}"/>`; }).join('')}`;
 
   Vaerelse.registerTheme({
-    id: 'girlie', name: 'Lyserød drøm', price: 200, desc: 'Lyserøde vægge, himmelseng, makeupbord og masser af hjerter.',
+    id: 'girlie', name: 'Lyserød drøm', desc: 'Lyserøde vægge, himmelseng, makeupbord og masser af hjerter.',
     colors: ['#F9C9DA', '#FF5FA2', '#C9A7E8', '#F2C76B'], night: { color: '#3A2A6E', opacity: .6 },
     wallBlock: [[690, 40, 932, 340]],
     defs, room, bgGlows: '', css,

@@ -29,7 +29,8 @@ public sealed record AnswerOutcome(
     string TitleName,
     StreakNews? StreakNews = null,
     int Gold = 0,
-    int GoldAwarded = 0);
+    int GoldAwarded = 0,
+    IReadOnlyList<TaskSetDone>? SetsDone = null);
 
 /// <summary>What happened to the day streak when today's tasks were finished.</summary>
 public sealed record StreakNews(int Streak, bool EarnedFreeze, int FreezesUsed, int Freezes, IReadOnlyList<MilestoneNews> Milestones);

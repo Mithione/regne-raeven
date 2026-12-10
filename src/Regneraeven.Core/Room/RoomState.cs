@@ -42,7 +42,7 @@ public static class RoomStates
 {
     private static readonly JsonSerializerOptions Json = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
-    /// <summary>A new room: the free theme with its rug, bed and fox, each at its usual place.</summary>
+    /// <summary>A new room: the starter theme with its rug, bed and fox, each at its usual place.</summary>
     public static RoomState Starter() => new(RoomCatalog.StarterTheme, [new("lg-rug"), new("lg-bed"), new("lg-fox")]);
 
     /// <summary>Reads the saved room. Anything else (nothing saved, the old room format, broken JSON) gives the starter room.</summary>
@@ -66,15 +66,13 @@ public static class RoomStates
     public static string Format(RoomState state) => JsonSerializer.Serialize(state, Json);
 
     /// <summary>
-    /// Cleans a room from the browser: an owned theme, only owned things, each at most once, at most one fox,
+    /// Cleans a room from the browser: a known theme (all are free), only owned things, each at most once, at most one fox,
     /// inside the room. Unknown things are dropped; the refund is never taken from the browser.
     /// </summary>
     public static RoomState Sanitize(RoomState? input, IReadOnlyCollection<string> bought, RoomState fallback)
     {
         if (input is null) return fallback with { Refund = 0 };
-        var theme = RoomCatalog.FindTheme(input.Theme) is { } t && RoomCatalog.Owns(t, bought) ? t.Id
-            : RoomCatalog.FindTheme(fallback.Theme) is { } f && RoomCatalog.Owns(f, bought) ? f.Id
-            : RoomCatalog.StarterTheme;
+        var theme = RoomCatalog.FindTheme(input.Theme)?.Id ?? RoomCatalog.FindTheme(fallback.Theme)?.Id ?? RoomCatalog.StarterTheme;
         var seen = new HashSet<string>();
         var hasFox = false;
         var items = new List<RoomThing>();

@@ -10,7 +10,7 @@ namespace Regneraeven.Web.Controllers;
 
 /// <summary>"Skriv": learn the 10-finger system on a Danish keyboard and earn XP.</summary>
 [Route("skriv")]
-public class TypingController(AppDb db, CurrentProfile current, GameService game) : Controller
+public class TypingController(AppDb db, CurrentProfile current, GameService game, TaskSetService sets) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -48,14 +48,15 @@ public class TypingController(AppDb db, CurrentProfile current, GameService game
         if (run.Wpm > 150) throw new UserFacingException("Det gik vist lidt for hurtigt – prøv lektionen igen.");
         best.TryGetValue(lesson.Id, out var bestBefore);
         var startOfToday = DateTime.Today.ToUniversalTime();
-        var practiceToday = await db.TypingResults.CountAsync(r => r.ProfileId == p.Id && r.At >= startOfToday && r.XpAwarded == TypingScore.PracticeXp);
-        var xp = TypingScore.Xp(lesson.Difficulty, bestBefore, run.Stars, practiceToday);
+        var runsToday = await db.TypingResults.CountAsync(r => r.ProfileId == p.Id && r.At >= startOfToday && r.Stars >= 1);
+        var xp = TypingScore.Xp(lesson.Difficulty, bestBefore, run.Stars, runsToday);
 
         var levelBefore = Leveling.FromXp(p.Xp).Level;
         var goldBefore = p.Gold;
         game.Award(p, xp, $"10-finger: {lesson.Title}");
         db.TypingResults.Add(new TypingResult { ProfileId = p.Id, LessonId = lesson.Id, Stars = run.Stars, Accuracy = run.Accuracy, Wpm = run.Wpm, XpAwarded = xp });
         await db.SaveChangesAsync();
+        var setsDone = await sets.CheckAsync(p);
 
         var info = Leveling.FromXp(p.Xp);
         var next = TypingCourse.Next(lesson);
@@ -67,7 +68,8 @@ public class TypingController(AppDb db, CurrentProfile current, GameService game
             run.Wpm,
             run.Message,
             xp,
-            practice = xp == TypingScore.PracticeXp && run.Stars <= bestBefore,
+            setsDone,
+            practice =xp > 0 && run.Stars <= bestBefore,
             bestStars = best[lesson.Id],
             newBest = run.Stars > bestBefore,
             next = next is null ? null : new { next.Id, next.Title, open = TypingScore.IsOpen(next, best) },

@@ -67,6 +67,7 @@ public static class RegneraevenApp
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<CurrentProfile>();
         services.AddScoped<GameService>();
+        services.AddScoped<TaskSetService>();
         services.AddScoped<RequireProfileFilter>();
         services.AddScoped<ParentOnlyFilter>();
 

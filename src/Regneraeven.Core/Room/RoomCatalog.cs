@@ -15,11 +15,8 @@ public enum RoomItemKind
     PetGear,
 }
 
-/// <summary>A room style: walls, floor, window – and its fox. Bought once, then it can be switched to at any time.</summary>
-public sealed record RoomTheme(string Id, string Name, int Price, string Description)
-{
-    public bool IsFree => Price == 0;
-}
+/// <summary>A room style: walls, floor, window – and its fox. Themes are free: the child can switch at any time.</summary>
+public sealed record RoomTheme(string Id, string Name, string Description);
 
 /// <param name="Group">The theme the thing belongs to, or <see cref="RoomCatalog.PetsGroup"/>.</param>
 public sealed record RoomItem(string Id, string Name, int Price, string Group, RoomItemKind Kind)
@@ -28,8 +25,8 @@ public sealed record RoomItem(string Id, string Name, int Price, string Group, R
 }
 
 /// <summary>
-/// Gold (guld) and "Mit værelse". Gold is earned together with XP and spent on themes, things and animals – XP is never
-/// spent. Only gold from tasks, never real money. Ids are stored in RoomPurchases and in the saved room: don't rename.
+/// Gold (guld) and "Mit værelse". Gold is earned together with XP and spent on the things and animals put in the room –
+/// themes (and their foxes) are free to choose. XP is never spent. Only gold from tasks, never real money. Ids are stored in RoomPurchases and in the saved room: don't rename.
 /// Names and prices must match the room engine's files (a test checks it).
 /// </summary>
 public static class RoomCatalog
@@ -37,7 +34,7 @@ public static class RoomCatalog
     /// <summary>Gold for an XP award: 1 gold per 4 XP, rounded up (0 XP = 0 gold).</summary>
     public static int GoldFor(int xp) => xp <= 0 ? 0 : (xp + 3) / 4;
 
-    /// <summary>The free theme every child starts with.</summary>
+    /// <summary>The theme every child starts with.</summary>
     public const string StarterTheme = "legende";
 
     /// <summary>The group of animals and their things (not a theme).</summary>
@@ -45,11 +42,11 @@ public static class RoomCatalog
 
     public static readonly IReadOnlyList<RoomTheme> Themes =
     [
-        new("legende", "Legende", 0, "Runde former og glade farver."),
-        new("nordisk", "Nordisk", 150, "Lyst træ, salvie og hyggelys en vinteraften."),
-        new("scifi", "Sci-fi", 200, "Rumstation med raketseng, robot og udsigt til rummet."),
-        new("sport", "Sport", 200, "Banegulv, mål, basketkurv og udsigt til stadion."),
-        new("girlie", "Lyserød drøm", 200, "Lyserøde vægge, himmelseng, makeupbord og masser af hjerter."),
+        new("legende", "Legende", "Runde former og glade farver."),
+        new("nordisk", "Nordisk", "Lyst træ, salvie og hyggelys en vinteraften."),
+        new("scifi", "Sci-fi", "Rumstation med raketseng, robot og udsigt til rummet."),
+        new("sport", "Sport", "Banegulv, mål, basketkurv og udsigt til stadion."),
+        new("girlie", "Lyserød drøm", "Lyserøde vægge, himmelseng, makeupbord og masser af hjerter."),
     ];
 
     private static RoomItem Floor(string group, string id, string name, int price) => new(id, name, price, group, RoomItemKind.Floor);
@@ -144,27 +141,22 @@ public static class RoomCatalog
 
     public static IEnumerable<RoomItem> InGroup(string group) => Items.Where(i => i.Group == group);
 
-    public static bool Owns(RoomTheme theme, IReadOnlyCollection<string> bought) => theme.IsFree || bought.Contains(theme.Id);
-
-    /// <summary>A theme's fox is owned with the theme; everything else when it is free or bought.</summary>
+    /// <summary>Theme foxes are free (like the themes); everything else is owned when it is free or bought.</summary>
     public static bool Owns(RoomItem item, IReadOnlyCollection<string> bought) =>
-        item.Kind == RoomItemKind.Fox
-            ? FindTheme(item.Group) is { } theme && Owns(theme, bought)
-            : item.IsFree || bought.Contains(item.Id);
+        item.Kind == RoomItemKind.Fox || item.IsFree || bought.Contains(item.Id);
 
-    /// <summary>Every theme and thing the child owns (including the free ones and the foxes of owned themes).</summary>
+    /// <summary>Every theme and thing the child owns: all themes and foxes, the free things and the bought ones.</summary>
     public static IEnumerable<string> Owned(IReadOnlyCollection<string> bought) =>
-        Themes.Where(t => Owns(t, bought)).Select(t => t.Id).Concat(Items.Where(i => Owns(i, bought)).Select(i => i.Id));
+        Themes.Select(t => t.Id).Concat(Items.Where(i => Owns(i, bought)).Select(i => i.Id));
 
-    public enum BuyCheck { Ok, Unknown, AlreadyOwned, ComesWithTheme, NotEnoughGold }
+    public enum BuyCheck { Ok, Unknown, AlreadyOwned, Free, NotEnoughGold }
 
-    /// <summary>Whether a theme or a thing (by id) can be bought, and its name and price.</summary>
+    /// <summary>Whether a thing (by id) can be bought, and its name and price. Themes and their foxes are free – never bought.</summary>
     public static (BuyCheck Check, string Name, int Price) CanBuy(string? id, int gold, IReadOnlyCollection<string> bought)
     {
-        if (FindTheme(id) is { } theme)
-            return (Owns(theme, bought) ? BuyCheck.AlreadyOwned : gold < theme.Price ? BuyCheck.NotEnoughGold : BuyCheck.Ok, theme.Name, theme.Price);
+        if (FindTheme(id) is { } theme) return (BuyCheck.Free, theme.Name, 0);
         if (FindItem(id) is { } item)
-            return (item.Kind == RoomItemKind.Fox ? BuyCheck.ComesWithTheme
+            return (item.Kind == RoomItemKind.Fox ? BuyCheck.Free
                     : Owns(item, bought) ? BuyCheck.AlreadyOwned
                     : gold < item.Price ? BuyCheck.NotEnoughGold
                     : BuyCheck.Ok, item.Name, item.Price);

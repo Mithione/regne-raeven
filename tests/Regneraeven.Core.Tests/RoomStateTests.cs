@@ -79,14 +79,15 @@ public class RoomStateTests
     }
 
     [Fact]
-    public void Sanitize_falls_back_to_an_owned_theme()
+    public void Sanitize_takes_any_theme_since_they_are_free_and_falls_back_on_unknown_ones()
     {
         var saved = new RoomState("nordisk", []);
-        Assert.Equal("nordisk", RoomStates.Sanitize(new RoomState("girlie", []), ["nordisk"], saved).Theme);
-        Assert.Equal("legende", RoomStates.Sanitize(new RoomState("girlie", []), Nothing, saved).Theme);
-        Assert.Equal("legende", RoomStates.Sanitize(new RoomState(null!, null!), Nothing, saved).Theme);
+        Assert.Equal("girlie", RoomStates.Sanitize(new RoomState("girlie", []), Nothing, saved).Theme);
+        Assert.Equal("nordisk", RoomStates.Sanitize(new RoomState("slot", []), Nothing, saved).Theme);
+        Assert.Equal("nordisk", RoomStates.Sanitize(new RoomState(null!, null!), Nothing, saved).Theme);
+        Assert.Equal("legende", RoomStates.Sanitize(new RoomState(null!, null!), Nothing, new RoomState("slot", [])).Theme);
         Assert.Empty(RoomStates.Sanitize(new RoomState(null!, null!), Nothing, saved).Items);
-        Assert.Equal("nordisk", RoomStates.Sanitize(null, ["nordisk"], saved).Theme);
+        Assert.Equal("nordisk", RoomStates.Sanitize(null, Nothing, saved).Theme);
     }
 
     [Fact]

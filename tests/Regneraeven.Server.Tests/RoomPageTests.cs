@@ -51,44 +51,45 @@ public class RoomPageTests(Site site) : IClassFixture<Site>
     }
 
     [Fact]
-    public async Task A_child_buys_a_theme_with_gold_and_the_room_is_saved_with_only_owned_things()
+    public async Task Themes_are_free_things_cost_gold_and_the_room_is_saved_with_only_owned_things()
     {
         var (child, memberId) = await ChildAsync("Tulle");
+        Assert.Contains("\"nordisk\"", (await child.GetAsync("/vaerelse")).Html); // every theme is owned from the start
 
-        var poor = await BuyAsync(child, "nordisk");
+        Assert.Equal("Temaerne og deres ræve er gratis – vælg dem bare.", Error(await BuyAsync(child, "nordisk")));
+        Assert.Equal("Temaerne og deres ræve er gratis – vælg dem bare.", Error(await BuyAsync(child, "sf-fox")));
+
+        var poor = await BuyAsync(child, "nd-bed");
         Assert.Equal(HttpStatusCode.BadRequest, poor.Status);
-        Assert.Equal("Du mangler 150 guld. Løs flere opgaver! 🦊", Error(poor));
+        Assert.Equal("Du mangler 70 guld. Løs flere opgaver! 🦊", Error(poor));
 
-        Change(memberId, p => p.Gold = 200);
-        var bought = await BuyAsync(child, "nordisk");
+        Change(memberId, p => p.Gold = 100);
+        var bought = await BuyAsync(child, "nd-bed");
         Assert.Equal(HttpStatusCode.OK, bought.Status);
         var r = JsonDocument.Parse(bought.Html).RootElement;
-        Assert.Equal(50, r.GetProperty("gold").GetInt32());
-        var owned = r.GetProperty("owned").EnumerateArray().Select(e => e.GetString()).ToList();
-        Assert.Contains("nordisk", owned);
-        Assert.Contains("nd-fox", owned);
+        Assert.Equal(30, r.GetProperty("gold").GetInt32());
+        Assert.Contains("nd-bed", r.GetProperty("owned").EnumerateArray().Select(e => e.GetString()));
 
-        Assert.Equal("Den har du allerede.", Error(await BuyAsync(child, "nordisk")));
-        Assert.Equal("Ræven følger med, når du køber temaet.", Error(await BuyAsync(child, "sf-fox")));
+        Assert.Equal("Den har du allerede.", Error(await BuyAsync(child, "nd-bed")));
         Assert.Equal("Den ting findes ikke i butikken.", Error(await BuyAsync(child, "guldbord")));
 
         var room = """
             {"v":3,"theme":"nordisk","night":true,"muted":true,"refund":500,
-             "items":[{"id":"nd-fox","x":690,"y":700,"flip":true,"view":"side","on":false},{"id":"sf-robot","x":800,"y":640},{"id":"lg-bed"}]}
+             "items":[{"id":"nd-fox","x":690,"y":700,"flip":true,"view":"side","on":false},{"id":"sf-robot","x":800,"y":640},{"id":"nd-bed"},{"id":"lg-bed"}]}
             """;
         var saved = await child.FetchAsync("/vaerelse/indret", new StringContent(room, Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.OK, saved.Status);
 
         var p = ProfileOf(memberId);
-        Assert.Equal(50, p.Gold);
+        Assert.Equal(30, p.Gold);
         var state = RoomStates.Parse(p.Room);
         Assert.Equal("nordisk", state.Theme);
-        Assert.Equal(["nd-fox", "lg-bed"], state.Items.Select(i => i.Id)); // the robot isn't bought
+        Assert.Equal(["nd-fox", "nd-bed", "lg-bed"], state.Items.Select(i => i.Id)); // the robot isn't bought
         Assert.True(state.Items[0].Flip);
         Assert.True(state.Night);
         Assert.True(state.Muted);
         Assert.Equal(0, state.Refund);
-        Assert.Equal(150, site.Db((app, _) => app.RoomPurchases.Single(x => x.ProfileId == p.Id && x.ItemId == "nordisk").Price));
+        Assert.Equal(70, site.Db((app, _) => app.RoomPurchases.Single(x => x.ProfileId == p.Id && x.ItemId == "nd-bed").Price));
     }
 
     [Fact]

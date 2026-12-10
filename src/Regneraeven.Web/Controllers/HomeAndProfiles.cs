@@ -9,7 +9,7 @@ using Regneraeven.Web.Services;
 
 namespace Regneraeven.Web.Controllers;
 
-public class HomeController(AppDb db, CurrentProfile current, GameService game) : Controller
+public class HomeController(AppDb db, CurrentProfile current, GameService game, TaskSetService sets) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -21,7 +21,7 @@ public class HomeController(AppDb db, CurrentProfile current, GameService game) 
         var homework = await db.Problems.Include(x => x.Tags)
             .Where(x => x.ProfileId == p.Id && x.IsHomework && x.Status == ProblemStatus.Open).ToListAsync();
         homework = HomeworkDue.InOrder(homework, x => x.DueDate, x => x.IsDone).Take(5).ToList();
-        return View(new HomeModel(p, daily, problems, await game.XpThisWeekAsync(p), CurrentProfile.LiveStreak(p, game.Today), homework, game.Today));
+        return View(new HomeModel(p, daily, problems, await game.XpThisWeekAsync(p), CurrentProfile.LiveStreak(p, game.Today), homework, game.Today, await sets.OpenAsync(p)));
     }
 
     [HttpGet("fejl"), AllowWithoutProfile, Microsoft.AspNetCore.Authorization.AllowAnonymous]

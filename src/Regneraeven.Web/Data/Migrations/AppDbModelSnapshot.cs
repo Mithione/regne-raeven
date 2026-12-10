@@ -308,6 +308,41 @@ namespace Regneraeven.Web.Data.Migrations
                     b.ToTable("TableResults");
                 });
 
+            modelBuilder.Entity("Regneraeven.Web.Data.TaskSet", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("BonusGold")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Goals")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ProfileId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "CompletedAt");
+
+                    b.ToTable("TaskSets");
+                });
+
             modelBuilder.Entity("Regneraeven.Web.Data.TypingResult", b =>
                 {
                     b.Property<int>("Id")
@@ -413,6 +448,15 @@ namespace Regneraeven.Web.Data.Migrations
                 });
 
             modelBuilder.Entity("Regneraeven.Web.Data.TableResult", b =>
+                {
+                    b.HasOne("Regneraeven.Web.Data.Profile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Regneraeven.Web.Data.TaskSet", b =>
                 {
                     b.HasOne("Regneraeven.Web.Data.Profile", null)
                         .WithMany()

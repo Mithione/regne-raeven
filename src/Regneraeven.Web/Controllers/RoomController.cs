@@ -9,7 +9,8 @@ namespace Regneraeven.Web.Controllers;
 
 /// <summary>
 /// "Mit værelse": themes, things and animals. The room engine (wwwroot/js/room) draws the room and lets the child move,
-/// flip, turn and box things; the page saves the room here. Paid with gold from tasks – never real money.
+/// flip, turn and box things; the page saves the room here. Themes are free; things and animals are paid with gold from
+/// tasks – never real money.
 /// </summary>
 [Route("vaerelse")]
 public class RoomController(AppDb db, CurrentProfile current) : Controller
@@ -30,7 +31,7 @@ public class RoomController(AppDb db, CurrentProfile current) : Controller
         return View(new RoomModel(p, RoomCatalog.Owned(bought).ToList(), state, stored.Refund));
     }
 
-    /// <summary>Buys a theme or a thing (called by the page). The page puts it in the room afterwards.</summary>
+    /// <summary>Buys a thing or an animal (called by the page). The page puts it in the room afterwards.</summary>
     [HttpPost("koeb")]
     public async Task<IActionResult> Buy(string? id)
     {
@@ -41,7 +42,7 @@ public class RoomController(AppDb db, CurrentProfile current) : Controller
         {
             case RoomCatalog.BuyCheck.Unknown: throw new UserFacingException("Den ting findes ikke i butikken.");
             case RoomCatalog.BuyCheck.AlreadyOwned: throw new UserFacingException("Den har du allerede.");
-            case RoomCatalog.BuyCheck.ComesWithTheme: throw new UserFacingException("Ræven følger med, når du køber temaet.");
+            case RoomCatalog.BuyCheck.Free: throw new UserFacingException("Temaerne og deres ræve er gratis – vælg dem bare.");
             case RoomCatalog.BuyCheck.NotEnoughGold: throw new UserFacingException($"Du mangler {price - p.Gold} guld. Løs flere opgaver! 🦊");
         }
         p.Gold -= price;

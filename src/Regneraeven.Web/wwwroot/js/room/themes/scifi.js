@@ -338,7 +338,7 @@
     </g>`;
 
   Vaerelse.registerTheme({
-    id: 'scifi', name: 'Sci-fi', price: 200, desc: 'Rumstation med raketseng, robot og udsigt til rummet.',
+    id: 'scifi', name: 'Sci-fi', desc: 'Rumstation med raketseng, robot og udsigt til rummet.',
     colors: ['#2E3A6E', '#3FC1C9', '#FF8A3D', '#B6E35A'], night: { color: '#151A4C', opacity: .5 }, wallBlock: [[700, 55, 940, 300], [325, 0, 525, 178]],
     defs, room, bgGlows, css,
     items: [

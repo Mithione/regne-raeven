@@ -10,7 +10,7 @@
         state = Model.State,
         gold = p.Gold,
         owned = Model.Owned,
-        prices = RoomCatalog.Themes.Select(t => (t.Id, t.Price)).Concat(RoomCatalog.Items.Select(i => (i.Id, i.Price))).ToDictionary(x => x.Id, x => x.Price),
+        prices = RoomCatalog.Items.ToDictionary(i => i.Id, i => i.Price),
     };
 }
 <div data-room-page>
@@ -41,7 +41,7 @@
 <div class="card mt">
     <div class="row between">
         <h2 style="margin:0">🎨 Temaer</h2>
-        <span class="muted small">Et tema giver vægge, gulv, vindue og temaets ræv</span>
+        <span class="muted small">Gratis – skift når du vil. Et tema giver vægge, gulv, vindue og temaets ræv</span>
     </div>
     <div class="room-themes mt" data-themes></div>
 </div>
@@ -60,6 +60,8 @@
     <ul style="padding-left:18px;margin:6px 0 0">
         <li>Hver gang du får XP, får du også guld: 1 guld for hver 4 XP.</li>
         <li>Svære opgaver, dagens bonus, dage i træk og 10-finger giver mest.</li>
+        <li>Opgavesæt fra en voksen kan give bonusguld.</li>
+        <li>Temaerne er gratis – guldet bruges på ting og dyr.</li>
         <li>Guld kan kun tjenes med opgaver – aldrig købes for rigtige penge.</li>
     </ul>
 </div>
@@ -69,12 +71,12 @@
 
 @section Scripts {
 <script src="@Ui.Assets/js/room/engine.js?v=1"></script>
-<script src="@Ui.Assets/js/room/themes/legende.js?v=1"></script>
-<script src="@Ui.Assets/js/room/themes/nordisk.js?v=1"></script>
-<script src="@Ui.Assets/js/room/themes/scifi.js?v=1"></script>
-<script src="@Ui.Assets/js/room/themes/sport.js?v=1"></script>
-<script src="@Ui.Assets/js/room/themes/girlie.js?v=1"></script>
+<script src="@Ui.Assets/js/room/themes/legende.js?v=2"></script>
+<script src="@Ui.Assets/js/room/themes/nordisk.js?v=2"></script>
+<script src="@Ui.Assets/js/room/themes/scifi.js?v=2"></script>
+<script src="@Ui.Assets/js/room/themes/sport.js?v=2"></script>
+<script src="@Ui.Assets/js/room/themes/girlie.js?v=2"></script>
 <script src="@Ui.Assets/js/room/pets.js?v=1"></script>
-<script src="@Ui.Assets/js/room.js?v=2"></script>
+<script src="@Ui.Assets/js/room.js?v=3"></script>
 <script>rrRoom.init(document.querySelector('[data-room-page]'));</script>
 }

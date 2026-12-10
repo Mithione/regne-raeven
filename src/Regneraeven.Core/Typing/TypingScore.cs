@@ -49,18 +49,20 @@ public static class TypingScore
     /// <summary>XP for each new star in a lesson (first time you reach it).</summary>
     public static int XpPerStar(int difficulty) => difficulty switch { 1 => 8, 2 => 12, _ => 16 };
 
-    /// <summary>Small XP for practising again without beating your best – limited per day.</summary>
-    public const int PracticeXp = 2;
+    /// <summary>XP per star for every finished lesson that doesn't beat your best – the first runs of the day.</summary>
+    public const int PracticeXpPerStar = 2;
     public const int PracticeRunsPerDay = 10;
 
     /// <summary>
-    /// XP for a run: full XP for every star above your best so far; otherwise a little practice XP
-    /// (only with at least one star, and only the first <see cref="PracticeRunsPerDay"/> times a day).
+    /// XP for a run: full XP for every star above your best so far; otherwise practice XP for every star in this run
+    /// (★ 2, ★★ 4, ★★★ 6 – among the first <see cref="PracticeRunsPerDay"/> runs with a star today). No stars, no XP:
+    /// precision comes first.
     /// </summary>
-    public static int Xp(int difficulty, int bestStarsBefore, int stars, int practiceRunsToday)
+    /// <param name="runsToday">Runs with at least one star earlier today.</param>
+    public static int Xp(int difficulty, int bestStarsBefore, int stars, int runsToday)
     {
         if (stars > bestStarsBefore) return (stars - bestStarsBefore) * XpPerStar(difficulty);
-        return stars >= 1 && practiceRunsToday < PracticeRunsPerDay ? PracticeXp : 0;
+        return stars >= 1 && runsToday < PracticeRunsPerDay ? stars * PracticeXpPerStar : 0;
     }
 
     /// <summary>A lesson is open when the one before it has at least one star (the first is always open).</summary>

@@ -238,6 +238,20 @@
     if (lvlText) lvlText.textContent = `Level ${r.level} · ${r.titleName}`;
     const gold = document.querySelector('.side-profile [data-gold]');
     if (gold && typeof r.gold === 'number') gold.textContent = `🪙 ${r.gold}`;
+    if (r.setsDone && r.setsDone.length) setsDone(r.setsDone);
+  }
+
+  /** An "opgavesæt" was just finished: say so, with its bonus gold. */
+  function setsDone(sets) {
+    document.querySelector('.set-done-toast')?.remove();
+    const el = document.createElement('div');
+    el.className = 'set-done-toast';
+    el.setAttribute('role', 'status');
+    el.innerHTML = sets.map(s => `🎯 Opgavesæt klaret: ${esc(s.title)}!${s.gold > 0 ? ` <span class="xp-pop gold-pop">+${s.gold} 🪙</span>` : ''}`).join('<br>');
+    document.body.appendChild(el);
+    confetti();
+    setTimeout(() => el.remove(), 8000);
+    el.addEventListener('click', () => el.remove());
   }
 
   // ------------------------------------------------------------------ game task page

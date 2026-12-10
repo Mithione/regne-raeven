@@ -8,7 +8,7 @@ using Regneraeven.Web.Services;
 namespace Regneraeven.Web.Controllers;
 
 /// <summary>Tabeller: look up tables, and practise one – typed or said out loud – for XP and bonus gold.</summary>
-public class TablesController(AppDb db, CurrentProfile current, GameService game, TimeProvider clock) : Controller
+public class TablesController(AppDb db, CurrentProfile current, GameService game, TaskSetService sets, TimeProvider clock) : Controller
 {
     [HttpGet("tabeller")]
     public async Task<IActionResult> Index()
@@ -60,11 +60,13 @@ public class TablesController(AppDb db, CurrentProfile current, GameService game
             InARow = inARow, XpAwarded = xp, GoldBonus = bonus?.Gold ?? 0, At = now,
         });
         await db.SaveChangesAsync();
+        var setsDone = await sets.CheckAsync(p);
 
         var info = Leveling.FromXp(p.Xp);
         return Json(new
         {
             xp,
+            setsDone,
             inARow,
             bonusGold = bonus?.Gold ?? 0,
             bonusesToday = givenToday,

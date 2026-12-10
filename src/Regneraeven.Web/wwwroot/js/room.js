@@ -1,5 +1,6 @@
 // Regneræven – "Mit værelse": themes, the box and the shop around the room engine (js/room/engine.js).
 // The engine draws the room and lets the child move, flip, turn and box things; this file buys things and saves the room.
+// Themes are free (all owned); things and animals cost gold.
 (function () {
   'use strict';
 
@@ -102,19 +103,17 @@
       stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
-    // ---------- themes ----------
+    // ---------- themes (free: switch at any time) ----------
     const dots = colors => `<span class="dots">${colors.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span>`;
     const priceTag = p => `<span class="price">🪙 ${p}</span><span class="small muted">Mangler ${p - gold} guld</span>`;
 
     function renderThemes() {
       const cur = room.theme;
       themesEl.innerHTML = V.order.map(id => {
-        const t = V.themes[id], own = owned.has(id), p = price(id);
+        const t = V.themes[id];
         const main = id === cur ? '<span class="badge green">✓ I brug</span>'
-          : own ? `<button type="button" class="btn secondary small" data-use="${id}">Brug temaet</button>`
-          : gold >= p ? `<button type="button" class="btn small" data-buy="${id}">Køb for 🪙 ${p}</button>`
-          : priceTag(p);
-        const more = own ? `<button type="button" class="link-btn" data-furnish="${id}">Stil temaets ting frem</button>` : '';
+          : `<button type="button" class="btn secondary small" data-use="${id}">Brug temaet</button>`;
+        const more = `<button type="button" class="link-btn" data-furnish="${id}">Stil temaets ting frem</button>`;
         return `<div class="room-theme${id === cur ? ' on' : ''}">${dots(t.colors)}<b>${esc(t.name)}</b><small>${esc(t.desc)}</small><div class="foot">${main}${more}</div></div>`;
       }).join('');
     }
@@ -162,7 +161,7 @@
       else if (d.put) put(d.put);
       else if (d.buy) {
         b.disabled = true;
-        if (await buy(d.buy)) { if (V.themes[d.buy]) room.setTheme(d.buy); else put(d.buy); }
+        if (await buy(d.buy)) put(d.buy);
         render();
       }
     });

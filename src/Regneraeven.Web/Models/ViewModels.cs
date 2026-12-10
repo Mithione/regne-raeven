@@ -5,7 +5,14 @@ using Regneraeven.Web.Data;
 
 namespace Regneraeven.Web.Models;
 
-public sealed record HomeModel(Profile Profile, List<GameTask> Daily, List<SavedProblem> RecentProblems, int XpThisWeek, int Streak, List<SavedProblem> Homework, DateOnly Today);
+public sealed record HomeModel(Profile Profile, List<GameTask> Daily, List<SavedProblem> RecentProblems, int XpThisWeek, int Streak, List<SavedProblem> Homework, DateOnly Today, List<Services.TaskSetView> TaskSets);
+
+/// <summary>"Opgavesæt": the child's open and finished sets, and the form when a grown-up is there.</summary>
+public sealed record TaskSetsModel(Profile Profile, List<Services.TaskSetView> Open, List<TaskSet> Finished, bool IsParent)
+{
+    /// <summary>Rows for "løs N opgaver med …" in the form.</summary>
+    public const int TopicRows = 3;
+}
 
 public sealed record ProfilesModel(List<Profile> Profiles, Profile? Current);
 

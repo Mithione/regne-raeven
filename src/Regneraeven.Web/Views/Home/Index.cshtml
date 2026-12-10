@@ -59,6 +59,29 @@
     <div class="mt"><partial name="_DailyStrip" model="(Model.Daily, (int?)null)" /></div>
 </div>
 
+@if (Model.TaskSets.Count > 0)
+{
+    <div class="card mt">
+        <div class="row between">
+            <h2 style="margin:0">🎯 Opgavesæt</h2>
+            <a href="/opgavesaet">Se dem alle →</a>
+        </div>
+        <div class="goal-list mt">
+            @foreach (var view in Model.TaskSets)
+            {
+                <a class="goal" href="/opgavesaet#saet-@view.Set.Id">
+                    <span class="sym">🎯</span>
+                    <span class="txt">@view.Set.Title
+                        <span class="xpbar sm" style="display:block;margin-top:6px"><i style="width:@view.Percent%"></i></span>
+                    </span>
+                    <span class="small muted">@view.GoalsDone / @view.Goals.Count</span>
+                    @if (view.Set.BonusGold > 0) { <span class="small" style="font-weight:800;color:#854d0e">🎁 🪙 @view.Set.BonusGold</span> }
+                </a>
+            }
+        </div>
+    </div>
+}
+
 @{
     var nextMilestone = Streaks.Next(Model.Streak);
     var prevDays = Streaks.Milestones.LastOrDefault(m => m.Days <= Model.Streak)?.Days ?? 0;

@@ -1,0 +1,151 @@
+@model TaskSetsModel
+@{
+    ViewData["Title"] = "Opgavesæt";
+    ViewData["Nav"] = "opgavesaet";
+    var p = Model.Profile;
+}
+<div class="topbar">
+    <div>
+        <h1>🎯 Opgavesæt</h1>
+        <div class="muted">@(Model.IsParent ? $"Sæt opgaver sammen til {p.Name} – med bonusguld, når det hele er klaret." : "Opgaver fra en voksen. Klar dem alle, og få bonusguld!")</div>
+    </div>
+</div>
+
+@if (Model.Open.Count == 0)
+{
+    <div class="card soft">
+        <p style="margin:0">@(Model.IsParent ? $"{p.Name} har ingen opgavesæt i gang. Lav et herunder." : "Du har ingen opgavesæt lige nu. Spørg en voksen, om du må få et! 🦊")</p>
+    </div>
+}
+
+@foreach (var view in Model.Open)
+{
+    var s = view.Set;
+    <div class="card mt task-set" id="saet-@s.Id">
+        <div class="row between">
+            <div>
+                <h2 style="margin:0">@s.Title</h2>
+                <div class="small muted">@view.GoalsDone af @view.Goals.Count klaret@(s.BonusGold > 0 ? "" : " · ingen bonus")</div>
+            </div>
+            @if (s.BonusGold > 0) { <span class="gold-badge">🎁 🪙 @s.BonusGold guld</span> }
+        </div>
+        <div class="xpbar mt"><i style="width:@view.Percent%"></i></div>
+        <div class="goal-list mt">
+            @foreach (var g in view.Goals)
+            {
+                <a class="goal @(g.IsDone ? "done" : "")" href="@g.Goal.Link">
+                    <span class="sym">@(g.IsDone ? "✓" : g.Goal.Icon)</span>
+                    <span class="txt">@g.Goal.Name</span>
+                    @if (g.Goal.Count > 1) { <span class="small muted">@g.Done / @g.Goal.Count</span> }
+                </a>
+            }
+        </div>
+        @if (Model.IsParent)
+        {
+            <form method="post" action="/opgavesaet/@s.Id/slet" class="mt" data-confirm="Slet opgavesættet »@s.Title«?">
+                <button class="btn ghost small" type="submit">Slet opgavesættet</button>
+            </form>
+        }
+    </div>
+}
+
+@if (Model.IsParent)
+{
+    var lessonGroups = TypingCourse.Lessons.GroupBy(l => l.Group);
+    <div class="card mt" id="ny">
+        <h2>👪 Nyt opgavesæt til @p.Name</h2>
+        <p class="muted small">Vælg det, der skal laves. Kun det, @p.Name laver fra nu af, tæller. Når alt er klaret, får @p.Name bonusguldet med det samme.</p>
+        <form method="post" action="/opgavesaet/ny" class="stack" data-task-set-form>
+            <div>
+                <label for="title" class="small" style="font-weight:700">Navn (valgfrit)</label>
+                <input type="text" id="title" name="title" maxlength="@TaskSets.MaxTitle" placeholder="Fx Øv alle tabellerne" autocomplete="off">
+            </div>
+
+            <div>
+                <div class="row between">
+                    <span class="small" style="font-weight:700">🔢 Tabeller (Øv en tabel)</span>
+                    <span class="row" style="gap:6px">
+                        <button type="button" class="btn ghost small" data-pick="tables" data-on="true">Alle tabeller</button>
+                        <button type="button" class="btn ghost small" data-pick="tables" data-on="false">Ingen</button>
+                    </span>
+                </div>
+                <div class="topic-pick mt" style="margin-top:6px">
+                    @for (var t = TablePractice.First; t <= TablePractice.Last; t++)
+                    {
+                        <label><input type="checkbox" name="tables" value="@t"><span class="chip topic" style="--c:#0e9384">@t-tabellen</span></label>
+                    }
+                </div>
+            </div>
+
+            <div>
+                <span class="small" style="font-weight:700">⌨️ 10-finger (lektionen skal klares med mindst én stjerne)</span>
+                @foreach (var group in lessonGroups)
+                {
+                    <div class="small muted" style="margin-top:8px">@group.Key</div>
+                    <div class="topic-pick" style="margin-top:4px">
+                        @foreach (var l in group)
+                        {
+                            <label><input type="checkbox" name="lessons" value="@l.Id"><span class="chip topic" style="--c:#7a5af8">@(TypingCourse.IndexOf(l) + 1). @l.Title</span></label>
+                        }
+                    </div>
+                }
+                <div class="small muted" style="margin-top:6px">Lektionerne låses op i rækkefølge – vælg dem, @p.Name er nået til.</div>
+            </div>
+
+            <div>
+                <span class="small" style="font-weight:700">🎮 Opgaver i regnespillet (dagens opgaver eller træning)</span>
+                @for (var i = 0; i < TaskSetsModel.TopicRows; i++)
+                {
+                    <div class="row" style="gap:8px;margin-top:6px">
+                        <span class="small">Løs</span>
+                        <input type="number" name="count" value="5" min="1" max="@TaskSets.MaxTopicCount" style="width:80px" aria-label="Antal opgaver">
+                        <span class="small">opgaver med</span>
+                        <select name="topic" style="max-width:260px" aria-label="Emne">
+                            <option value="">– intet –</option>
+                            @foreach (var t in TopicCatalog.Game)
+                            {
+                                <option value="@t.Slug">@t.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+
+            <div class="row" style="gap:8px">
+                <label for="bonus" class="small" style="font-weight:700">🎁 Bonusguld når alt er klaret</label>
+                <input type="number" id="bonus" name="bonus" value="10" min="0" max="@TaskSets.MaxBonusGold" style="width:90px">
+                <span class="small muted">(0–@TaskSets.MaxBonusGold)</span>
+            </div>
+
+            <div><button class="btn" type="submit">Lav opgavesættet</button></div>
+        </form>
+    </div>
+}
+
+@if (Model.Finished.Count > 0)
+{
+    <div class="card mt">
+        <h2>✓ Klarede opgavesæt</h2>
+        <div class="goal-list">
+            @foreach (var s in Model.Finished)
+            {
+                <div class="goal done">
+                    <span class="sym">✓</span>
+                    <span class="txt">@s.Title</span>
+                    <span class="small muted">@(s.BonusGold > 0 ? $"+{s.BonusGold} 🪙 · " : "")@Ui.When(s.CompletedAt!.Value)</span>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => {
+    b.closest('form').querySelectorAll(`input[name="${b.dataset.pick}"]`).forEach(i => { i.checked = b.dataset.on === 'true'; });
+}));
+document.querySelectorAll('form[data-confirm]').forEach(f => f.addEventListener('submit', e => {
+    if (!confirm(f.dataset.confirm)) e.preventDefault();
+}));
+</script>
+}

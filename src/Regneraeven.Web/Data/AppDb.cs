@@ -13,6 +13,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<TypingResult> TypingResults => Set<TypingResult>();
     public DbSet<RoomPurchase> RoomPurchases => Set<RoomPurchase>();
     public DbSet<TableResult> TableResults => Set<TableResult>();
+    public DbSet<TaskSet> TaskSets => Set<TaskSet>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -78,6 +79,14 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         b.Entity<TableResult>(e =>
         {
             e.HasIndex(t => new { t.ProfileId, t.At });
+            e.HasOne<Profile>().WithMany().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<TaskSet>(e =>
+        {
+            e.Property(t => t.Title).HasMaxLength(60);
+            e.Property(t => t.Goals).HasMaxLength(1000);
+            e.HasIndex(t => new { t.ProfileId, t.CompletedAt });
             e.HasOne<Profile>().WithMany().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
         });
 

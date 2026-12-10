@@ -322,7 +322,7 @@
     </g>`;
 
   Vaerelse.registerTheme({
-    id: 'sport', name: 'Sport', price: 200, desc: 'Banegulv, mål, basketkurv og udsigt til stadion.',
+    id: 'sport', name: 'Sport', desc: 'Banegulv, mål, basketkurv og udsigt til stadion.',
     colors: ['#23395B', '#E2483D', '#4BAE5A', '#F4C542'], night: { color: '#1A2550', opacity: .66 }, wallBlock: [[700, 56, 932, 312], [220, 28, 695, 138]],
     defs, room, bgGlows, css,
     items: [

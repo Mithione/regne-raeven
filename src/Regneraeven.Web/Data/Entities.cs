@@ -152,7 +152,22 @@ public class TableResult
     public DateTime At { get; set; } = DateTime.UtcNow;
 }
 
-/// <summary>A theme or a thing bought for "Mit værelse" (gold only – never real money).</summary>
+/// <summary>"Opgavesæt": goals a grown-up set for a child, with bonus gold when all are done (Core.Progress.TaskSets).</summary>
+public class TaskSet
+{
+    public int Id { get; set; }
+    public int ProfileId { get; set; }
+    public string Title { get; set; } = "";
+    /// <summary>The goals as Core.Progress.TaskSets.Format writes them: "tabel:7;skriv:fj;emne:broeker:5".</summary>
+    public string Goals { get; set; } = "";
+    public int BonusGold { get; set; }
+    /// <summary>Only what the child does after this counts.</summary>
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    /// <summary>When every goal was done and the bonus was paid (null = still open).</summary>
+    public DateTime? CompletedAt { get; set; }
+}
+
+/// <summary>A thing or an animal bought for "Mit værelse" (gold only – never real money). Before themes became free, also themes.</summary>
 public class RoomPurchase
 {
     public int Id { get; set; }

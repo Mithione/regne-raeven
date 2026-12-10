@@ -23,8 +23,7 @@ public partial class RoomTests
         Assert.Equal(ids.Count, ids.Distinct().Count());
         Assert.All(ids, id => Assert.InRange(id.Length, 3, 24)); // RoomPurchase.ItemId max length
 
-        Assert.True(RoomCatalog.FindTheme(RoomCatalog.StarterTheme)!.IsFree);
-        Assert.All(themes.Where(t => t.Id != RoomCatalog.StarterTheme), t => Assert.InRange(t.Price, 50, 1000));
+        Assert.NotNull(RoomCatalog.FindTheme(RoomCatalog.StarterTheme));
         foreach (var theme in themes)
         {
             var own = RoomCatalog.InGroup(theme.Id).ToList();
@@ -38,33 +37,33 @@ public partial class RoomTests
     }
 
     [Fact]
-    public void Buying_checks_owned_gold_and_foxes()
+    public void Buying_checks_owned_gold_and_free_themes()
     {
         var bought = new List<string>();
-        Assert.Equal((RoomCatalog.BuyCheck.NotEnoughGold, "Nordisk", 150), RoomCatalog.CanBuy("nordisk", 149, bought));
-        Assert.Equal((RoomCatalog.BuyCheck.Ok, "Nordisk", 150), RoomCatalog.CanBuy("nordisk", 150, bought));
-        Assert.Equal(RoomCatalog.BuyCheck.AlreadyOwned, RoomCatalog.CanBuy("legende", 999, bought).Check); // free
+        Assert.Equal((RoomCatalog.BuyCheck.Free, "Nordisk", 0), RoomCatalog.CanBuy("nordisk", 0, bought)); // themes are free
+        Assert.Equal(RoomCatalog.BuyCheck.Free, RoomCatalog.CanBuy("nd-fox", 999, bought).Check);          // and so are their foxes
         Assert.Equal(RoomCatalog.BuyCheck.AlreadyOwned, RoomCatalog.CanBuy("lg-bed", 999, bought).Check); // free starter thing
-        Assert.Equal(RoomCatalog.BuyCheck.ComesWithTheme, RoomCatalog.CanBuy("nd-fox", 999, bought).Check);
         Assert.Equal(RoomCatalog.BuyCheck.Unknown, RoomCatalog.CanBuy("guldbord", 999, bought).Check); // from the old room
         Assert.Equal(RoomCatalog.BuyCheck.Unknown, RoomCatalog.CanBuy(null, 999, bought).Check);
+        Assert.Equal((RoomCatalog.BuyCheck.NotEnoughGold, "Hund", 250), RoomCatalog.CanBuy("pet-dog", 249, bought));
         Assert.Equal((RoomCatalog.BuyCheck.Ok, "Hund", 250), RoomCatalog.CanBuy("pet-dog", 250, bought));
 
-        bought.AddRange(["nordisk", "pet-dog"]);
-        Assert.Equal(RoomCatalog.BuyCheck.AlreadyOwned, RoomCatalog.CanBuy("nordisk", 999, bought).Check);
+        bought.Add("pet-dog");
         Assert.Equal(RoomCatalog.BuyCheck.AlreadyOwned, RoomCatalog.CanBuy("pet-dog", 999, bought).Check);
-        // Things from a theme can be bought without the theme – children may mix.
+        // Things from any theme can be bought – children may mix.
         Assert.Equal(RoomCatalog.BuyCheck.Ok, RoomCatalog.CanBuy("sf-robot", 50, bought).Check);
     }
 
     [Fact]
-    public void A_themes_fox_is_owned_with_the_theme()
+    public void Every_theme_and_fox_is_owned_from_the_start_but_things_must_be_bought()
     {
-        var owned = RoomCatalog.Owned(["scifi"]).ToHashSet();
-        Assert.Subset(owned, new HashSet<string> { "legende", "lg-fox", "lg-bed", "lg-rug", "scifi", "sf-fox" });
+        var owned = RoomCatalog.Owned([]).ToHashSet();
+        Assert.Subset(owned, RoomCatalog.Themes.Select(t => t.Id).ToHashSet());
+        Assert.Subset(owned, RoomCatalog.Items.Where(i => i.Kind == RoomItemKind.Fox).Select(i => i.Id).ToHashSet());
+        Assert.Subset(owned, new HashSet<string> { "lg-bed", "lg-rug" });
         Assert.DoesNotContain("sf-robot", owned);
-        Assert.DoesNotContain("nd-fox", owned);
-        Assert.DoesNotContain("nordisk", owned);
+        Assert.DoesNotContain("pet-cat", owned);
+        Assert.Contains("sf-robot", RoomCatalog.Owned(["sf-robot"]));
     }
 
     /// <summary>The room engine's files draw the things and show their names; the server decides prices. They must agree.</summary>
@@ -85,7 +84,8 @@ public partial class RoomTests
             {
                 var theme = RoomCatalog.FindTheme(group);
                 Assert.NotNull(theme);
-                Assert.Equal((theme.Name, theme.Price), (head.Groups["name"].Value, int.Parse(head.Groups["price"].Value)));
+                Assert.Equal(theme.Name, head.Groups["name"].Value);
+                Assert.False(head.Groups["price"].Success, $"{group}: themes are free – no price in the room engine's file");
                 seenThemes.Add(group);
             }
             else Assert.Equal(RoomCatalog.PetsGroup, group);

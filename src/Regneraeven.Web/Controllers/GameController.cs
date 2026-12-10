@@ -9,7 +9,7 @@ using Regneraeven.Web.Services;
 namespace Regneraeven.Web.Controllers;
 
 [Route("spil")]
-public class GameController(AppDb db, CurrentProfile current, GameService game) : Controller
+public class GameController(AppDb db, CurrentProfile current, GameService game, TaskSetService sets) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -36,7 +36,12 @@ public class GameController(AppDb db, CurrentProfile current, GameService game) 
     public async Task<IActionResult> Answer(int id, [FromBody] AnswerBody body)
     {
         var p = await current.RequireAsync();
-        return Json(await game.AnswerAsync(p, id, body.Answer, body.X, body.Y));
+        var outcome = await game.AnswerAsync(p, id, body.Answer, body.X, body.Y);
+        if (!outcome.Correct) return Json(outcome);
+        // A solved task may finish an "opgavesæt" – its bonus gold comes on top.
+        var setsDone = await sets.CheckAsync(p);
+        return Json(setsDone.Count == 0 ? outcome
+            : outcome with { SetsDone = setsDone, Gold = p.Gold, GoldAwarded = outcome.GoldAwarded + setsDone.Sum(s => s.Gold) });
     }
 
     [HttpPost("opgave/{id:int}/opgiv")]

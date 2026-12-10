@@ -78,7 +78,8 @@ public class TypingTests
     {
         Assert.Equal(24, TypingScore.Xp(1, 0, 3, 0));          // 3 new stars × 8
         Assert.Equal(12, TypingScore.Xp(2, 1, 2, 0));          // 1 new star × 12
-        Assert.Equal(TypingScore.PracticeXp, TypingScore.Xp(1, 3, 3, 0));
+        Assert.Equal(6, TypingScore.Xp(1, 3, 3, 0));           // practice: 3 stars × 2
+        Assert.Equal(2, TypingScore.Xp(3, 3, 1, 9));           // practice: 1 star × 2
         Assert.Equal(0, TypingScore.Xp(1, 3, 3, TypingScore.PracticeRunsPerDay));
         Assert.Equal(0, TypingScore.Xp(1, 2, 0, 0));           // no stars, no XP
     }

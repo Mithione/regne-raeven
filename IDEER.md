@@ -25,6 +25,8 @@ Her samler vi ideer. Skriv dem ind under **Nye ideer**, og flyt dem videre, når
 
 ## Lavet
 
+- **Gratis temaer, XP for 10-finger og opgavesæt** (10. dec. 2026): alle værelsets temaer kan vælges frit – kun ting og dyr koster guld, og børn der havde købt et tema, har fået guldet tilbage. Hver 10-finger-lektion med stjerner giver nu XP (2 pr. stjerne, de første 10 om dagen) oven i XP for nye stjerner. Voksne kan lave »🎯 Opgavesæt« med tabeller, 10-finger-lektioner og opgaver i et emne og give bonusguld, når det hele er klaret.
+
 - **XP, bonusguld og 🎤 i »Øv en tabel«** (9. dec. 2026): hver færdig tabel giver 5 XP (de første 10 om dagen); 3 tabeller i træk giver 5 guld i bonus og 5 i træk 10 guld (én gang om dagen; over 10 minutters pause starter forfra). Svarene kan siges højt: browserens talegenkendelse på hjemmesiden, Windows' stemmeskrivning i programmet. Både »syv, fjorten …« og »en gange syv er syv« forstås.
 
 - **Mit værelse med temaer og kæledyr** (9. dec. 2026, prototype 4): 5 temaer med hver deres ræv, ca. 55 ting, hund, kat, kanin og akvarium, der går rundt, spiser og sover; ting på væggen kan flyttes – også til sidevæggen – uden at overlappe; lyd, der kan slås fra. Det gamle værelse er erstattet, og alle børn har fået guldet tilbage for deres gamle ting.
